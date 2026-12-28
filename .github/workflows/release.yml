@@ -1,0 +1,109 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release version tag (e.g. v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    env:
+      YARG_VERSION: v0.15.0
+      BEPINEX_VERSION: 5.4.23.6
+      BEPINEX_SHA256: 6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: npm ci
+      - run: npm run check:safety
+      - run: npm run check:syntax
+      - run: npm test
+
+      - name: Determine release version tag
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.inputs.tag }}"
+          if (-not $tag) { $tag = "${{ github.ref_name }}" }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: Cache official YARG & BepInEx archives
+        uses: actions/cache@v4
+        with:
+          path: .ci-downloads
+          key: yarg-${{ env.YARG_VERSION }}-bepinex-${{ env.BEPINEX_VERSION }}
+
+      - name: Download & verify staging assemblies
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path .ci-downloads, .ci-yarg-staging | Out-Null
+          $yargZip = ".ci-downloads/YARG_${env:YARG_VERSION}-Windows-x64.zip"
+          $bepZip = ".ci-downloads/BepInEx_win_x64_${env:BEPINEX_VERSION}.zip"
+          if (-not (Test-Path $yargZip)) {
+            Invoke-WebRequest -Uri "https://github.com/YARC-Official/YARG/releases/download/${env:YARG_VERSION}/YARG_${env:YARG_VERSION}-Windows-x64.zip" -OutFile $yargZip
+          }
+          if (-not (Test-Path $bepZip)) {
+            Invoke-WebRequest -Uri "https://github.com/BepInEx/BepInEx/releases/download/v${env:BEPINEX_VERSION}/BepInEx_win_x64_${env:BEPINEX_VERSION}.zip" -OutFile $bepZip
+          }
+          $actual = (Get-FileHash $bepZip -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $env:BEPINEX_SHA256) {
+            throw "BepInEx SHA-256 mismatch: expected $($env:BEPINEX_SHA256), got $actual"
+          }
+          Expand-Archive -Path $yargZip -DestinationPath .ci-yarg-staging -Force
+          Expand-Archive -Path $bepZip -DestinationPath .ci-yarg-staging -Force
+
+      - name: Build YargRoomBridge.dll
+        shell: pwsh
+        run: |
+          $yargDir = (Resolve-Path ".ci-yarg-staging").Path
+          if (-not (Test-Path "$yargDir\YARG.exe")) {
+            $nested = Get-ChildItem $yargDir -Directory | Where-Object { Test-Path "$($_.FullName)\YARG.exe" } | Select-Object -First 1
+            if ($nested) { $yargDir = $nested.FullName }
+          }
+          dotnet build plugin/YargRoomBridge.csproj -c Release "-p:YargDir=$yargDir" -p:SkipDeploy=true -p:CopyToDist=true
+
+      - name: Package release archive & SHA256SUMS.txt
+        run: node scripts/package-release.mjs --version ${{ steps.ver.outputs.tag }} --plugin-dll plugin/dist/YargRoomBridge.dll --out-dir dist
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/yarg-party-mode-*-win-x64.zip
+            dist/YargRoomBridge-*.dll
+
+      - name: VirusTotal scan & verification table
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: |
+          node scripts/virustotal-scan.mjs "dist/yarg-party-mode-${{ steps.ver.outputs.tag }}-win-x64.zip" "dist/YargRoomBridge-${{ steps.ver.outputs.tag }}.dll" --out dist/RELEASE_NOTES.md
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: YARG Party Mode ${{ steps.ver.outputs.tag }}
+          body_path: dist/RELEASE_NOTES.md
+          generate_release_notes: true
+          files: |
+            dist/yarg-party-mode-${{ steps.ver.outputs.tag }}-win-x64.zip
+            dist/YargRoomBridge-${{ steps.ver.outputs.tag }}.dll
+            dist/SHA256SUMS.txt

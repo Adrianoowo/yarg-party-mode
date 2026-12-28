@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YARG Room — QR &amp; Live Songs</title>
+  <link rel="icon" href="/assets/yarg/yarg-logo.png">
+  <link rel="stylesheet" href="/styles.css?v=5">
+</head>
+<body>
+  <div class="display-shell">
+    <aside class="qr-panel">
+      <div class="brand" style="justify-content:center;margin-bottom:10px;">
+        <div class="brand-badge brand-logo-wrap"><img src="/assets/yarg/yarg-logo.png" alt="YARG" class="brand-logo"></div>
+        <div style="text-align:left;">
+          <h1>Add Songs &amp; Setlist</h1>
+          <p id="poolCount">Loading library...</p>
+        </div>
+      </div>
+
+      <div class="qr-box">
+        <img id="qrImg" src="/api/qr.svg" alt="Scan QR Code to Add Songs" style="width:100%;height:100%;display:block;">
+      </div>
+
+      <p style="font-size:15px;font-weight:700;margin:8px 0 4px;">Scan with your phone camera</p>
+      <p id="publicUrlText" style="font-size:13px;color:var(--accent);word-break:break-all;margin:0 0 12px;">
+        Waiting for tunnel URL...
+      </p>
+
+      <div style="display:grid;gap:6px;justify-items:center;">
+        <div class="status-pill">
+          <span class="dot" id="dispYargDot"></span>
+          <span id="dispYargText">YARG Party: ...</span>
+        </div>
+        <div class="status-pill">
+          <span class="dot" id="dispWorkerDot"></span>
+          <span id="dispWorkerText">AI Worker: ...</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="display-grid">
+      <section>
+        <div class="section-title" style="margin-top:0;">
+          <span>Live YARG Setlist</span>
+          <span id="dispSetlistLabel"></span>
+        </div>
+        <div id="dispNowPlaying"></div>
+        <div id="dispSetlistArea"></div>
+      </section>
+
+      <section>
+        <div class="section-title">
+          <span>Now Downloading / AI Queue</span>
+          <span id="queuedCountLabel"></span>
+        </div>
+        <div id="activeArea"></div>
+        <div id="queuedArea"></div>
+      </section>
+
+      <section>
+        <div class="section-title">
+          <span>Recently Added to Song Pool</span>
+          <span>Auto-rescans when YARG is in Menu</span>
+        </div>
+        <div id="recentArea"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/display.js?v=3"></script>
+</body>
+</html>

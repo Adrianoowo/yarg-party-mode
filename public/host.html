@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>YARG Room — Host Admin</title>
+  <link rel="icon" href="/assets/yarg/yarg-logo.png">
+  <link rel="stylesheet" href="/styles.css?v=8">
+</head>
+<body>
+  <div class="container">
+    <header class="site-header">
+      <div class="brand">
+        <div class="brand-badge brand-logo-wrap"><img src="/assets/yarg/yarg-logo.png" alt="YARG" class="brand-logo"></div>
+        <div class="brand-text">
+          <h1>Host Panel</h1>
+          <p id="hostSubtitle">YARG Room Admin</p>
+        </div>
+      </div>
+
+      <nav class="site-nav hidden" id="hostNav" aria-label="Host navigation">
+        <button type="button" class="nav-item" data-hnav="live" aria-current="page">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          </svg>
+          <span class="nav-label">Live</span>
+        </button>
+        <button type="button" class="nav-item" data-hnav="events">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          <span class="nav-label">Events</span>
+        </button>
+        <button type="button" class="nav-item" data-hnav="users">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span class="nav-label">Users</span>
+          <span class="pill-count nav-badge hidden" id="hostUsersBadge">0</span>
+        </button>
+        <button type="button" class="nav-item" data-hnav="runs">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="8" y1="6" x2="21" y2="6"/>
+            <line x1="8" y1="12" x2="21" y2="12"/>
+            <line x1="8" y1="18" x2="21" y2="18"/>
+            <line x1="3" y1="6" x2="3.01" y2="6"/>
+            <line x1="3" y1="12" x2="3.01" y2="12"/>
+            <line x1="3" y1="18" x2="3.01" y2="18"/>
+          </svg>
+          <span class="nav-label">Runs</span>
+        </button>
+      </nav>
+
+      <div class="header-account">
+        <button class="header-acct-btn" id="hostMenuBtn" type="button" popovertarget="hostPopover" aria-label="Switch views menu">
+          <span class="dot ok hidden" id="hostAccessDot"></span>
+          <span class="header-acct-label" id="hostAccessBtnLabel">Menu</span>
+          <svg class="acct-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"/>
+          </svg>
+        </button>
+
+        <div id="hostPopover" class="nav-popover" popover="auto">
+          <div class="nav-popover-head">
+            <div style="min-width:0;">
+              <div class="nav-popover-name" id="hostAccessLabel">Checking access…</div>
+              <div class="nav-popover-sub">YARG Room Host</div>
+            </div>
+          </div>
+          <div class="nav-popover-sep"></div>
+          <a href="/" class="nav-popover-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18V5l12-2v13"/>
+              <circle cx="6" cy="18" r="3"/>
+              <circle cx="18" cy="16" r="3"/>
+            </svg>
+            <span>Guest View</span>
+          </a>
+          <a href="/display" class="nav-popover-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="20" height="14" rx="2"/>
+              <path d="M8 21h8M12 17v4"/>
+            </svg>
+            <span>Projector Display</span>
+          </a>
+          <a href="/setup" class="nav-popover-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+            <span>Setup Wizard</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- AUTH GATE (shown when remote & not whitelisted Discord user) -->
+    <section id="hostAuthGate" class="hidden">
+      <div class="card" style="text-align:center;padding:24px 18px;">
+        <h2 style="margin:0 0 8px;font-size:19px;">Host Access Restricted</h2>
+        <p id="hostAuthMsg" style="margin:0 0 16px;font-size:13px;color:var(--muted);">
+          Remote access to <code>/host</code> requires signing in with a whitelisted Discord account (or opening it directly on the host laptop).
+        </p>
+        <div id="hostAuthDiscordIdBox" class="hidden" style="margin-bottom:14px;padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--border);font-size:12px;">
+          Your Discord ID: <code id="hostAuthDiscordId"></code><br>
+          <span style="color:var(--muted);">Add this ID to <code>HOST_DISCORD_IDS</code> or the whitelist on the host laptop.</span>
+        </div>
+        <a id="hostDiscordLoginBtn" href="/api/auth/discord/start?returnTo=/host" class="btn btn-discord hidden" style="padding:11px 18px;">
+          Log in with Discord
+        </a>
+        <div style="margin-top:12px;">
+          <a href="/" class="btn btn-ghost btn-sm">Back to Guest View</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN PANEL -->
+    <section id="adminPanel" class="hidden">
+
+      <!-- LIVE / QUEUE SECTION -->
+      <div id="hsec-live">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <strong>YARG Clone Live Bridge</strong>
+            <span class="status-pill"><span class="dot" id="hostYargDot"></span><span id="hostYargLabel">Offline</span></span>
+          </div>
+          <div id="hostYargInfo" style="font-size:13px;color:var(--muted);margin-bottom:10px;">
+            Launch YARG Party Mode (<code>start-party-mode.bat</code>) or open <a href="/setup">/setup</a> to connect live setlist &amp; song control.
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <button id="hostYargRescanBtn" class="btn btn-ghost btn-sm" type="button">Rescan YARG</button>
+            <button id="hostStartSetlistBtn" class="btn btn-primary btn-sm" type="button">Start Setlist</button>
+            <button id="hostClearSetlistBtn" class="btn btn-danger btn-sm" type="button">Clear Setlist</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <strong>Colab AI Worker</strong>
+            <span class="status-pill"><span class="dot" id="hostWorkerDot"></span><span id="hostWorkerLabel">Offline</span></span>
+          </div>
+          <div id="workerMetrics" style="font-size:13px;color:var(--muted);margin-bottom:10px;">
+            Waiting for Colab worker heartbeat...
+          </div>
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px;font-family:monospace;font-size:12px;word-break:break-all;margin-bottom:8px;" id="colabSnippet"></div>
+          <button id="copyColabBtn" class="btn btn-ghost btn-sm" type="button" style="width:100%;">
+            Copy Colab Server URL &amp; Token
+          </button>
+        </div>
+
+        <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button id="pauseAiBtn" class="btn btn-ghost" type="button">Pause AI</button>
+          <button id="rescanBtn" class="btn btn-ghost" type="button">Rescan Library</button>
+          <button id="clearHistoryBtn" class="btn btn-ghost" type="button">Clear Finished</button>
+          <a class="btn btn-primary" href="/display" target="_blank">Open QR Display</a>
+        </div>
+
+        <div class="section-title"><span>Manage Queue</span></div>
+        <div id="hostQueueList"></div>
+      </div>
+
+      <!-- EVENTS & DISCORD RECAP SECTION -->
+      <div id="hsec-events" class="hidden">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <strong>Active Event</strong>
+            <span id="hostEventStatusBadge" class="badge">None</span>
+          </div>
+          <div id="hostActiveEventInfo" style="font-size:13px;color:var(--muted);margin-bottom:10px;">
+            No active event. Scores are tagged to All-Time only until you start one.
+          </div>
+          <form id="startEventForm" class="search-bar" style="margin-bottom:8px;">
+            <input id="newEventNameInput" type="text" placeholder="e.g. LANd Beyond 2026" maxlength="60" required>
+            <button type="submit" class="btn btn-primary btn-sm">Start Event</button>
+          </form>
+          <button id="endEventBtn" type="button" class="btn btn-danger btn-sm hidden" style="width:100%;">End Active Event</button>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <strong>Discord Notifications</strong>
+            <span id="webhookConfigBadge" class="badge">Checking...</span>
+          </div>
+          <label class="toggle-row toggle-row-rich" style="margin-bottom:10px;">
+            <div>
+              <div class="toggle-title">Auto-Post #1 Snipe Alerts</div>
+              <div class="pref-hint">Sends Discord webhook embed when someone snipes #1</div>
+            </div>
+            <input id="hostWebhookToggle" type="checkbox">
+          </label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button id="previewRecapBtn" type="button" class="btn btn-ghost btn-sm">Preview Recap</button>
+            <button id="postRecapBtn" type="button" class="btn btn-discord btn-sm">Post Recap to Discord</button>
+          </div>
+          <div id="hostRecapPreview" class="hidden" style="margin-top:10px;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:10px;font-size:12px;"></div>
+        </div>
+
+        <div class="section-title"><span>Event History</span></div>
+        <div id="hostEventsList"></div>
+      </div>
+
+      <!-- USERS SECTION (Accounts + Link Approvals) -->
+      <div id="hsec-users" class="hidden">
+        <div class="sub-tabs user-subtabs" role="tablist" aria-label="Users views">
+          <button type="button" class="sub-tab-btn active" role="tab" aria-selected="true" data-usersub="accounts">Accounts</button>
+          <button type="button" class="sub-tab-btn" role="tab" aria-selected="false" data-usersub="links">
+            Link Requests <span class="pill-count hidden" id="hostLinksBadge">0</span>
+          </button>
+        </div>
+
+        <!-- ACCOUNTS & WHITELIST SUBTAB -->
+        <div id="userSubAccounts" role="tabpanel">
+          <div class="card">
+            <strong style="font-size:15px;">Remote Host Discord Whitelist</strong>
+            <p style="font-size:12px;color:var(--muted);margin:4px 0 10px;">
+              Localhost always has host access. Add Discord user IDs below to grant remote <code>/host</code> access.
+            </p>
+            <form id="whitelistAddForm" class="search-bar" style="margin-bottom:8px;">
+              <input id="whitelistIdInput" type="text" placeholder="Discord User ID (digits)" pattern="\d{10,25}" required>
+              <button type="submit" class="btn btn-primary btn-sm">Add ID</button>
+            </form>
+            <div id="hostWhitelistList"></div>
+          </div>
+
+          <div class="section-title"><span>Manage Party Accounts</span></div>
+          <div id="hostAccountsList"></div>
+        </div>
+
+        <!-- LINK APPROVALS SUBTAB -->
+        <div id="userSubLinks" role="tabpanel" class="hidden">
+          <div class="card">
+            <strong style="font-size:15px;">Pending Discord ↔ Local Profile Links</strong>
+            <p style="font-size:12px;color:var(--muted);margin:4px 0 10px;">
+              Approving merges scores, sessions, snipes, and match cards into the existing local profile's GUID and attaches the Discord account &amp; avatar.
+            </p>
+            <div id="hostLinkRequestsList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RUN MODERATION SECTION -->
+      <div id="hsec-runs" class="hidden">
+        <div class="search-bar">
+          <input id="hostRunSearch" type="search" placeholder="Search runs by player or song..." autocomplete="off">
+          <button id="hostRunRefreshBtn" type="button" class="btn btn-ghost btn-sm">Refresh</button>
+        </div>
+        <div id="hostRunsList"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/host.js?v=6"></script>
+</body>
+</html>

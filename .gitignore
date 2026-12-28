@@ -1,0 +1,29 @@
+# Dependencies & runtime state (root-anchored so public/assets/yarg/ & docs/assets/yarg/ stay tracked)
+/node_modules/
+/data/
+/bin/
+/YARG/
+/backups/
+/downloads/
+/dist/
+/.worktrees/
+
+# Local secrets & user overrides
+.env
+.env.local
+.env.*.local
+plugin/Directory.Build.user.props
+
+# Build outputs & logs
+plugin/bin/
+plugin/obj/
+plugin/dist/
+*.log
+
+# OS & editor files
+.vs/
+.vscode/
+Thumbs.db
+.DS_Store
+__pycache__/
+*.pyc

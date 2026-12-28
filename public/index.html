@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>YARG Room — Setlist &amp; Song Adder</title>
+  <link rel="icon" href="/assets/yarg/yarg-logo.png">
+  <link rel="stylesheet" href="/styles.css?v=9">
+</head>
+<body>
+  <div class="container">
+    <header class="site-header">
+      <div class="brand">
+        <div class="brand-badge brand-logo-wrap"><img src="/assets/yarg/yarg-logo.png" alt="YARG" class="brand-logo"></div>
+        <div class="brand-text">
+          <h1>YARG Room</h1>
+          <p id="libSummary">Checking song pool...</p>
+        </div>
+      </div>
+
+      <nav class="site-nav" id="primaryNav" aria-label="Primary">
+        <button class="nav-item" data-nav="setlist" type="button" aria-current="page">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18V5l12-2v13"/>
+            <circle cx="6" cy="18" r="3"/>
+            <circle cx="18" cy="16" r="3"/>
+          </svg>
+          <span class="nav-label">Setlist</span>
+          <span class="pill-count nav-badge hidden" id="setlistBadge">0</span>
+        </button>
+        <button class="nav-item" data-nav="add" type="button">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 8v8M8 12h8"/>
+          </svg>
+          <span class="nav-label">Add</span>
+          <span class="pill-count nav-badge hidden" id="queueBadge">0</span>
+        </button>
+        <button class="nav-item" data-nav="boards" type="button">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+            <path d="M4 22h16"/>
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+          </svg>
+          <span class="nav-label">Boards</span>
+        </button>
+      </nav>
+
+      <div class="header-account">
+        <button class="header-acct-btn" id="accountNavBtn" type="button" aria-label="Sign in or open account">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M20 21a8 8 0 0 0-16 0"/>
+          </svg>
+          <span class="header-acct-label">Sign In</span>
+        </button>
+
+        <button class="header-acct-btn signed-in hidden" id="accountMenuBtn" type="button" popovertarget="accountPopover" aria-label="Account menu">
+          <span class="header-avatar-slot" id="headerAvatarSlot"></span>
+          <span class="header-acct-label" id="headerAcctName">Player</span>
+          <svg class="acct-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"/>
+          </svg>
+        </button>
+
+        <div id="accountPopover" class="nav-popover" popover="auto">
+          <div class="nav-popover-head">
+            <div id="popAvatarWrap"></div>
+            <div style="min-width:0;">
+              <div class="nav-popover-name" id="popDisplayName">Player</div>
+              <div class="nav-popover-sub" id="popAuthSub">Local Profile</div>
+            </div>
+          </div>
+          <div class="nav-popover-sep"></div>
+          <button type="button" class="nav-popover-item" id="popGoAccountBtn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="8" r="4"/>
+              <path d="M20 21a8 8 0 0 0-16 0"/>
+            </svg>
+            <span>Account &amp; Prefs</span>
+          </button>
+          <a href="/host" class="nav-popover-item hidden" id="popHostLink">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+            <span>Host Panel</span>
+          </a>
+          <a href="/display" class="nav-popover-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="20" height="14" rx="2"/>
+              <path d="M8 21h8M12 17v4"/>
+            </svg>
+            <span>Projector Display</span>
+          </a>
+          <div class="nav-popover-sep"></div>
+          <button type="button" class="nav-popover-item danger" id="popLogoutBtn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- SETLIST / LIVE YARG TAB -->
+    <section id="tab-setlist">
+      <div class="card yarg-status-bar">
+        <div>
+          <div style="font-weight:700;font-size:14px;" id="yargStatusTitle">Connecting to YARG Clone...</div>
+          <div style="font-size:12px;color:var(--muted);" id="yargStatusSub">Waiting for live bridge on laptop</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" type="button" id="yargRescanBtn">Rescan YARG</button>
+      </div>
+
+      <div id="yargOfflineBanner" class="banner warn hidden">
+        YARG isn't connected right now. Launch <code>start-party-mode.bat</code> on the PC for live setlist &amp; song selection — you can still download/AI-generate songs in <strong>Add</strong>!
+      </div>
+
+      <!-- HIGHLIGHT REQUEST QUEUE (shown when non-empty) -->
+      <div class="card hidden" id="highlightQueueCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <strong style="font-size:15px;">Highlight Queue <span id="highlightQueueCount" style="color:var(--muted);font-weight:600;">(0)</span></strong>
+          <div class="btn-row" id="highlightQueueHostBtns">
+            <button class="btn btn-primary btn-sm" type="button" id="highlightNextBtn">Go to Next</button>
+            <button class="btn btn-danger btn-sm" type="button" id="highlightClearBtn">Clear</button>
+          </div>
+        </div>
+        <div id="highlightQueueItems"></div>
+      </div>
+
+      <!-- LIVE SETLIST -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <strong style="font-size:15px;">Live Setlist <span id="setlistCountText" style="color:var(--muted);font-weight:600;">(0)</span></strong>
+          <div class="btn-row">
+            <button class="btn btn-ghost btn-sm" type="button" id="saveSetlistBtn" disabled>Save Playlist</button>
+            <button class="btn btn-danger btn-sm" type="button" id="clearSetlistBtn" disabled>Clear</button>
+          </div>
+        </div>
+        <div id="setlistItems">
+          <div class="empty" style="padding:16px;">No songs in the live setlist yet. Add songs below!</div>
+        </div>
+        <button class="btn btn-primary" type="button" id="startSetlistBtn" style="width:100%;margin-top:8px;" disabled>
+          Start Setlist in YARG
+        </button>
+        <div id="hostOnlyHint" class="hidden" style="font-size:12px;color:var(--muted);text-align:center;margin-top:6px;">
+          Only the current YARG Host can start or play songs from their phone.
+        </div>
+      </div>
+
+      <!-- SAVED PLAYLISTS -->
+      <div class="section-title">
+        <span>Saved YARG Playlists</span>
+        <button class="btn btn-ghost btn-sm" type="button" id="newPlaylistBtn" style="padding:3px 9px;font-size:11px;">+ New</button>
+      </div>
+      <div id="playlistsArea" class="playlist-strip"></div>
+
+      <!-- BROWSE LIVE YARG LIBRARY -->
+      <div class="section-title">
+        <span>Browse YARG Library</span>
+        <span id="yargLibCountLabel"></span>
+      </div>
+      <form id="yargLibSearchForm" class="search-bar">
+        <input
+          id="yargLibInput"
+          type="search"
+          placeholder="Search installed YARG songs..."
+          autocomplete="off"
+          enterkeyhint="search"
+        >
+        <button class="btn btn-primary" type="submit" id="yargLibBtn">Search</button>
+      </form>
+      <div class="filter-pills" id="instFilters">
+        <button class="filter-pill active" type="button" data-inst="">All</button>
+        <button class="filter-pill inst-filter-pill" type="button" data-inst="guitar" title="Guitar"><img src="/assets/yarg/instruments/guitar.png" alt="" class="pill-icon"><span>Guitar</span></button>
+        <button class="filter-pill inst-filter-pill" type="button" data-inst="bass" title="Bass"><img src="/assets/yarg/instruments/bass.png" alt="" class="pill-icon"><span>Bass</span></button>
+        <button class="filter-pill inst-filter-pill" type="button" data-inst="drums" title="Drums"><img src="/assets/yarg/instruments/drums.png" alt="" class="pill-icon"><span>Drums</span></button>
+        <button class="filter-pill inst-filter-pill" type="button" data-inst="vocals" title="Vocals"><img src="/assets/yarg/instruments/vocals.png" alt="" class="pill-icon"><span>Vocals</span></button>
+        <button class="filter-pill inst-filter-pill" type="button" data-inst="keys" title="Keys"><img src="/assets/yarg/instruments/keys.png" alt="" class="pill-icon"><span>Keys</span></button>
+      </div>
+      <div class="lib-toolbar" role="toolbar" aria-label="Library sorting controls" aria-controls="yargLibResults">
+        <label class="lib-sort-label" for="yargLibSort">Sort</label>
+        <select id="yargLibSort" class="select-input lib-sort-select" aria-label="Sort library by">
+          <option value="artist">Artist</option>
+          <option value="title">Title</option>
+          <option value="album">Album</option>
+          <option value="year">Year</option>
+          <option value="length">Length</option>
+          <option value="difficulty">Difficulty</option>
+          <option value="genre">Genre</option>
+          <option value="source">Source</option>
+          <option value="charter">Charter</option>
+          <option value="random">Random</option>
+        </select>
+        <button class="btn btn-ghost btn-sm lib-order-btn" type="button" id="yargLibOrderBtn" aria-pressed="false" aria-label="Sort ascending" title="Toggle sort direction">↑ Asc</button>
+        <button class="btn btn-ghost btn-sm lib-shuffle-btn hidden" type="button" id="yargLibShuffleBtn" title="Shuffle again">Shuffle</button>
+      </div>
+      <details class="acct-details lib-filters-details" id="yargLibFiltersDetails">
+        <summary>More Filters <span id="yargLibActiveFilterCount" class="pill-count hidden" style="margin-left:6px;">0</span></summary>
+        <div class="lib-filters-grid">
+          <div class="lib-filter-field">
+            <label class="field-label" for="yargLibGenre">Genre</label>
+            <select id="yargLibGenre" class="select-input lib-filter-select">
+              <option value="">All Genres</option>
+            </select>
+          </div>
+          <div class="lib-filter-field">
+            <label class="field-label" for="yargLibSource">Source / Pack</label>
+            <select id="yargLibSource" class="select-input lib-filter-select">
+              <option value="">All Sources</option>
+            </select>
+          </div>
+          <div class="lib-filter-field">
+            <label class="field-label" for="yargLibDecade">Decade</label>
+            <select id="yargLibDecade" class="select-input lib-filter-select">
+              <option value="">All Decades</option>
+            </select>
+          </div>
+          <div class="lib-filter-field">
+            <label class="field-label" for="yargLibLength">Song Length</label>
+            <select id="yargLibLength" class="select-input lib-filter-select">
+              <option value="">Any Length</option>
+              <option value="short">Short (&lt; 3 min)</option>
+              <option value="medium">Medium (3–5 min)</option>
+              <option value="long">Long (5–8 min)</option>
+              <option value="marathon">Marathon (8+ min)</option>
+            </select>
+          </div>
+          <div class="lib-filter-field">
+            <label class="field-label" for="yargLibDiff" id="yargLibDiffLabel">Difficulty (Band)</label>
+            <select id="yargLibDiff" class="select-input lib-filter-select">
+              <option value="">Any Difficulty</option>
+              <option value="0-1">Easy (0–1)</option>
+              <option value="2-3">Moderate (2–3)</option>
+              <option value="4-5">Challenging (4–5)</option>
+              <option value="6-6">Intense (6+)</option>
+            </select>
+          </div>
+          <div class="lib-filter-field">
+            <label class="field-label" for="yargLibPlaylist">Playlist</label>
+            <select id="yargLibPlaylist" class="select-input lib-filter-select">
+              <option value="">All Songs</option>
+            </select>
+          </div>
+          <div class="lib-filter-field">
+            <label class="field-label" for="yargLibFormat">Chart Format</label>
+            <select id="yargLibFormat" class="select-input lib-filter-select">
+              <option value="">All Formats</option>
+            </select>
+          </div>
+          <div class="lib-filter-field">
+            <label class="field-label" for="yargLibCharter">Charter</label>
+            <input id="yargLibCharter" class="lib-charter-input" type="search" list="yargLibCharterList" placeholder="Filter by charter..." autocomplete="off">
+            <datalist id="yargLibCharterList"></datalist>
+          </div>
+        </div>
+        <div class="lib-filters-footer">
+          <label class="lib-fullband-check">
+            <input id="yargLibFullBand" type="checkbox">
+            <span>Full band only (G/B/D/V)</span>
+          </label>
+          <button class="btn btn-ghost btn-sm" type="button" id="yargLibResetFiltersBtn">Reset Filters</button>
+        </div>
+      </details>
+      <div id="yargLibActiveChips" class="lib-active-chips hidden"></div>
+      <p id="yargLibStatus" role="status" class="visually-hidden"></p>
+      <div id="yargLibResults">
+        <div class="empty">Connect YARG Clone or search above to browse your installed library.</div>
+      </div>
+      <button class="btn btn-ghost hidden" type="button" id="yargLibMoreBtn" style="width:100%;margin-top:8px;">Load More Songs</button>
+    </section>
+
+    <!-- LEADERBOARDS TAB -->
+    <section id="tab-boards" class="hidden">
+      <div class="card">
+        <div class="lb-scope-bar">
+          <div>
+            <strong style="font-size:15px;">Leaderboards</strong>
+            <div id="lbActiveEventNote" style="font-size:11px;color:var(--muted);">Showing All-Time scores</div>
+          </div>
+          <select id="lbEventSelect" class="select-input" style="width:auto;min-width:150px;padding:7px 10px;font-size:13px;">
+            <option value="">All-Time</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="sub-tabs lb-subtabs" role="tablist" aria-label="Leaderboard views">
+        <button type="button" class="sub-tab-btn active" role="tab" aria-selected="true" data-lbsub="overall">Overall</button>
+        <button type="button" class="sub-tab-btn" role="tab" aria-selected="false" data-lbsub="songs">Songs</button>
+        <button type="button" class="sub-tab-btn" role="tab" aria-selected="false" data-lbsub="feed">Live Feed</button>
+      </div>
+
+      <!-- OVERALL SUBTAB -->
+      <div id="lbSubOverall">
+        <div class="card">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+            <select id="lbOverallInst" class="select-input" style="font-size:13px;padding:8px 10px;">
+              <option value="FiveFretGuitar">Guitar</option>
+              <option value="FiveFretBass">Bass</option>
+              <option value="ProDrums">Pro Drums</option>
+              <option value="FourLaneDrums">Drums</option>
+              <option value="FiveLaneDrums">5-Lane Drums</option>
+              <option value="Vocals">Vocals</option>
+              <option value="Harmony">Harmony</option>
+              <option value="Keys">Keys</option>
+              <option value="ProKeys">Pro Keys</option>
+            </select>
+            <select id="lbOverallDiff" class="select-input" style="font-size:13px;padding:8px 10px;">
+              <option value="Expert">Expert</option>
+              <option value="Hard">Hard</option>
+              <option value="Medium">Medium</option>
+              <option value="Easy">Easy</option>
+              <option value="Beginner">Beginner</option>
+            </select>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">
+            Normalized index (score ÷ chart reference) averaged over your best 3 unique songs. Min 3 songs to place.
+          </div>
+          <div id="lbOverallList"><div class="empty" style="padding:16px;">Loading overall leaderboard...</div></div>
+        </div>
+      </div>
+
+      <!-- SONGS SUBTAB -->
+      <div id="lbSubSongs" class="hidden">
+        <div class="search-bar">
+          <input id="lbSongSearch" type="search" placeholder="Search ranked songs..." autocomplete="off">
+          <button class="btn btn-ghost btn-sm" type="button" id="lbSongRefreshBtn">Refresh</button>
+        </div>
+        <div id="lbSongsList"><div class="empty" style="padding:16px;">No scored songs yet.</div></div>
+      </div>
+
+      <!-- LIVE FEED SUBTAB -->
+      <div id="lbSubFeed" class="hidden">
+        <div id="lbFeedList"><div class="empty" style="padding:16px;">No snipes or face-offs yet. Play some songs together!</div></div>
+      </div>
+    </section>
+
+    <!-- ADD SONGS TAB (Search / Queue / Upload) -->
+    <section id="tab-add" class="hidden">
+      <div class="sub-tabs add-subtabs" role="tablist" aria-label="Add songs views">
+        <button type="button" class="sub-tab-btn active" role="tab" aria-selected="true" data-addsub="search">Search</button>
+        <button type="button" class="sub-tab-btn" role="tab" aria-selected="false" data-addsub="queue">
+          Queue <span class="pill-count hidden" id="queueSubBadge">0</span>
+        </button>
+        <button type="button" class="sub-tab-btn" role="tab" aria-selected="false" data-addsub="upload">Upload</button>
+      </div>
+
+      <!-- SEARCH SUBTAB -->
+      <div id="addSubSearch" role="tabpanel">
+        <form id="searchForm" class="search-bar">
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Artist - Song, or paste YouTube/Spotify link"
+            autocomplete="off"
+            enterkeyhint="search"
+          >
+          <button class="btn btn-primary" type="submit" id="searchBtn">Find</button>
+        </form>
+
+        <div id="aiPausedBanner" class="banner warn hidden">
+          AI generation is currently paused by the host. Existing online charts still work!
+        </div>
+
+        <div id="searchHint" class="empty">
+          Search for a song to see if it's already in YARG or available on <strong>Chorus Encore</strong> &amp; <strong>RhythmVerse</strong> — or generate it with AI if needed.
+        </div>
+
+        <div id="searchLoading" class="empty hidden">Searching local library, Encore &amp; RhythmVerse...</div>
+        <div id="searchResults" class="hidden"></div>
+      </div>
+
+      <!-- QUEUE SUBTAB -->
+      <div id="addSubQueue" role="tabpanel" class="hidden">
+        <div class="banner">
+          Downloaded songs install straight into YARG's chart pool and auto-rescan when YARG Clone is open in the menu.
+        </div>
+        <div id="queueBody"></div>
+      </div>
+
+      <!-- UPLOAD / URL SUBTAB -->
+      <div id="addSubUpload" role="tabpanel" class="hidden">
+        <div class="card">
+          <h3 style="margin:0 0 6px;font-size:16px;">Direct Chart URL</h3>
+          <p style="margin:0 0 10px;font-size:13px;color:var(--muted);">
+            Paste a direct link to a <code>.sng</code>, <code>.zip</code>, or <code>.rb3con</code> file.
+          </p>
+          <form id="directUrlForm" style="display:grid;gap:8px;">
+            <input id="directUrlInput" type="url" placeholder="https://example.com/chart.sng" required>
+            <input id="directTitleInput" type="text" placeholder="Song Title (optional)">
+            <button class="btn btn-primary" type="submit">Add URL to YARG</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 6px;font-size:16px;">Upload Chart File from Phone</h3>
+          <p style="margin:0 0 10px;font-size:13px;color:var(--muted);">
+            Supports <code>.sng</code>, <code>.zip</code>, and <code>.rb3con</code> files.
+          </p>
+          <form id="uploadForm" style="display:grid;gap:10px;">
+            <input id="uploadFileInput" type="file" accept=".sng,.zip,.rb3con,.rar,.7z" required style="color:var(--muted);">
+            <button class="btn btn-primary" type="submit" id="uploadBtn">Upload to YARG</button>
+          </form>
+        </div>
+      </div>
+    </section>
+    <!-- ACCOUNT TAB -->
+    <section id="tab-account" class="hidden">
+      <!-- SIGNED OUT -->
+      <div id="accountAuthBox">
+        <div class="banner">
+          Accounts are optional — walk-up players can always pick <strong>Guest</strong> in YARG! Sign in so your scores, history, and instrument preferences travel with you.
+        </div>
+        <div class="card">
+          <div id="discordLoginBox" class="hidden" style="margin-bottom:12px;">
+            <a href="/api/auth/discord/start?returnTo=/" class="btn btn-discord" style="width:100%;padding:11px 14px;">
+              <span>Log in with Discord</span>
+            </a>
+            <div class="discord-divider">or use a local profile</div>
+          </div>
+
+          <div class="auth-switch" role="tablist">
+            <button type="button" class="auth-switch-btn active" id="authModeLoginBtn">Sign In</button>
+            <button type="button" class="auth-switch-btn" id="authModeRegisterBtn">Create Account</button>
+          </div>
+
+          <form id="loginForm" method="post" action="/api/auth/login" autocomplete="off" class="account-form">
+            <label class="field-label" for="loginUsername">Display Name</label>
+            <input
+              id="loginUsername"
+              type="text"
+              placeholder="e.g. Kate"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              required
+            >
+            <label class="field-label" for="loginPassword">Password</label>
+            <input
+              id="loginPassword"
+              type="text"
+              placeholder="Your password"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              required
+            >
+            <div id="loginError" class="form-error hidden"></div>
+            <button class="btn btn-primary" type="submit" id="loginSubmitBtn" style="width:100%;margin-top:4px;">Sign In</button>
+          </form>
+
+          <form id="registerForm" method="post" action="/api/auth/register" autocomplete="off" class="account-form hidden">
+            <label class="field-label" for="regUsername">Display Name</label>
+            <input
+              id="regUsername"
+              type="text"
+              placeholder="e.g. Kate"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              minlength="2"
+              maxlength="24"
+              required
+            >
+            <label class="field-label" for="regPassword">Password</label>
+            <input
+              id="regPassword"
+              type="text"
+              placeholder="At least 3 characters"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              minlength="3"
+              required
+            >
+            <div id="regError" class="form-error hidden"></div>
+            <button class="btn btn-primary" type="submit" id="regSubmitBtn" style="width:100%;margin-top:4px;">Create Account</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- SIGNED IN -->
+      <div id="accountProfileBox" class="hidden">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div id="acctAvatarWrap"></div>
+              <div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <div style="font-size:18px;font-weight:800;" id="acctDisplayName">Player</div>
+                  <span id="acctAuthBadge" class="badge">Local</span>
+                </div>
+                <div style="font-size:12px;color:var(--muted);" id="acctSubInfo">Ready to assign in YARG Ready-Up</div>
+              </div>
+            </div>
+            <div class="btn-row">
+              <a id="acctHostLink" href="/host" class="btn btn-ghost btn-sm hidden">Host Panel</a>
+              <button class="btn btn-ghost btn-sm" type="button" id="logoutBtn">Sign Out</button>
+            </div>
+          </div>
+
+          <div id="discordAccountControls" class="hidden" style="margin-top:12px;display:grid;gap:8px;">
+            <label class="toggle-row toggle-row-rich">
+              <div>
+                <div class="toggle-title">Discord #1 Snipe Pings</div>
+                <div class="pref-hint">Mention me in Discord when someone takes my #1</div>
+              </div>
+              <input id="discordSnipePingsToggle" type="checkbox">
+            </label>
+
+            <details class="acct-details" id="linkLocalDetails">
+              <summary>Link Existing Local Profile</summary>
+              <div style="margin-top:10px;display:grid;gap:8px;">
+                <div style="font-size:12px;color:var(--muted);">
+                  Played before without Discord? Request to merge your old local profile into this Discord login. The host approves links on <code>/host</code>.
+                </div>
+                <select id="linkLocalSelect" class="select-input">
+                  <option value="">Select a local profile...</option>
+                </select>
+                <button type="button" class="btn btn-primary btn-sm" id="requestLinkBtn">Request Link Approval</button>
+                <div id="linkRequestsStatus"></div>
+              </div>
+            </details>
+          </div>
+
+          <details class="acct-details" id="editProfileDetails" style="margin-top:12px;">
+            <summary id="editProfileSummary">Change Name / Password</summary>
+            <form id="editProfileForm" method="post" action="/api/account/profile" autocomplete="off" class="account-form" style="margin-top:10px;">
+              <label class="field-label" for="editUsername">Display Name</label>
+              <input id="editUsername" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="2" maxlength="24">
+              <div id="editPasswordFields" style="display:grid;gap:8px;">
+                <label class="field-label" for="editCurrentPassword">Current Password (only to change password)</label>
+                <input id="editCurrentPassword" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Leave blank to keep password">
+                <label class="field-label" for="editNewPassword">New Password</label>
+                <input id="editNewPassword" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="New password (min 3 chars)" minlength="3">
+              </div>
+              <div id="editProfileError" class="form-error hidden"></div>
+              <button class="btn btn-ghost btn-sm" type="submit" id="editProfileSaveBtn">Save Account Info</button>
+            </form>
+          </details>
+        </div>
+
+        <!-- STATS -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="font-size:15px;">Your Stats</strong>
+            <span style="font-size:12px;color:var(--muted);" id="statTotalScore">Total Score: 0</span>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-tile">
+              <div class="stat-value" id="statSongsPlayed">0</div>
+              <div class="stat-label">Songs Played</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-value" id="statFcCount">0</div>
+              <div class="stat-label">Full Combos</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-value" id="statAvgPct">0%</div>
+              <div class="stat-label">Avg Accuracy</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-value" id="statFavInst" style="font-size:14px;">—</div>
+              <div class="stat-label">Favorite</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PREFERENCES -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <strong style="font-size:15px;">Instrument Preferences</strong>
+              <span id="prefsDirtyBadge" class="badge warn hidden">Unsaved changes</span>
+            </div>
+            <span style="font-size:11px;color:var(--muted);">Syncs live to YARG</span>
+          </div>
+
+          <div class="pref-family-tabs" id="prefFamilyTabs" style="margin-bottom:14px;">
+            <button type="button" class="pref-family-btn active" data-family="guitar">
+              <img src="/assets/yarg/instruments/guitar.png" alt="" class="pill-icon">
+              <span>Guitar</span>
+            </button>
+            <button type="button" class="pref-family-btn" data-family="drums">
+              <img src="/assets/yarg/instruments/drums.png" alt="" class="pill-icon">
+              <span>Drums</span>
+            </button>
+            <button type="button" class="pref-family-btn" data-family="vocals">
+              <img src="/assets/yarg/instruments/vocals.png" alt="" class="pill-icon">
+              <span>Vocals</span>
+            </button>
+            <button type="button" class="pref-family-btn" data-family="keys">
+              <img src="/assets/yarg/instruments/keys.png" alt="" class="pill-icon">
+              <span>Keys</span>
+            </button>
+          </div>
+
+          <!-- Essentials (tap-safe, no sliders) -->
+          <div class="pref-section">
+            <div class="pref-field">
+              <div class="field-label" style="margin-bottom:6px;">Default Difficulty</div>
+              <div class="diff-picker" id="prefDifficultyPicker" role="radiogroup" aria-label="Default Difficulty">
+                <button type="button" class="diff-btn" data-diff="Beginner">
+                  <img src="/assets/yarg/difficulties/Beginner.png" alt="">
+                  <span>Beginner</span>
+                </button>
+                <button type="button" class="diff-btn" data-diff="Easy">
+                  <img src="/assets/yarg/difficulties/Easy.png" alt="">
+                  <span>Easy</span>
+                </button>
+                <button type="button" class="diff-btn" data-diff="Medium">
+                  <img src="/assets/yarg/difficulties/Medium.png" alt="">
+                  <span>Medium</span>
+                </button>
+                <button type="button" class="diff-btn" data-diff="Hard">
+                  <img src="/assets/yarg/difficulties/Hard.png" alt="">
+                  <span>Hard</span>
+                </button>
+                <button type="button" class="diff-btn" data-diff="Expert">
+                  <img src="/assets/yarg/difficulties/Expert.png" alt="">
+                  <span>Expert</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="pref-field" style="margin-top:12px;">
+              <label class="field-label" for="prefInstrument">Preferred Part</label>
+              <select id="prefInstrument" class="select-input"></select>
+            </div>
+
+            <div class="pref-field" id="prefNoteSpeedGroup" style="margin-top:12px;">
+              <div class="stepper-header">
+                <div>
+                  <div class="field-label" style="margin:0;">Note Speed</div>
+                  <div class="pref-hint">Default 5.0 · Higher = faster scrolling notes</div>
+                </div>
+                <button type="button" class="reset-link hidden" id="prefNoteSpeedReset">Reset</button>
+              </div>
+              <div class="stepper-control">
+                <button type="button" class="stepper-btn" id="prefNoteSpeedDec" aria-label="Decrease note speed">−</button>
+                <div class="stepper-val" id="prefNoteSpeedVal">5.0</div>
+                <button type="button" class="stepper-btn" id="prefNoteSpeedInc" aria-label="Increase note speed">+</button>
+              </div>
+            </div>
+
+            <label class="toggle-row toggle-row-rich" id="prefLeftyFlipRow" style="margin-top:12px;">
+              <div>
+                <div class="toggle-title">Lefty Flip</div>
+                <div class="pref-hint">Mirror note lanes for left-handed play</div>
+              </div>
+              <input id="prefLeftyFlip" type="checkbox">
+            </label>
+          </div>
+
+          <details class="acct-details" id="modsPrefsDetails" style="margin-top:12px;">
+            <summary>Modifiers <span id="modsActiveCount" class="pill-count hidden" style="margin-left:6px;">0</span></summary>
+            <div class="mod-chips" id="prefModifiers" style="margin-top:10px;"></div>
+          </details>
+
+          <details class="acct-details" id="advPrefsDetails" style="margin-top:10px;">
+            <summary>Advanced &amp; Calibration</summary>
+            <div class="pref-adv-stack" style="margin-top:10px;">
+              <div class="pref-field" id="prefHighwayLengthGroup">
+                <div class="stepper-header">
+                  <div>
+                    <div class="field-label" style="margin:0;">Highway Length</div>
+                    <div class="pref-hint">Default 1.00× · Adjusts visible track length</div>
+                  </div>
+                  <button type="button" class="reset-link hidden" id="prefHighwayLengthReset">Reset</button>
+                </div>
+                <div class="stepper-control">
+                  <button type="button" class="stepper-btn" id="prefHighwayLengthDec" aria-label="Decrease highway length">−</button>
+                  <div class="stepper-val" id="prefHighwayLengthVal">1.00×</div>
+                  <button type="button" class="stepper-btn" id="prefHighwayLengthInc" aria-label="Increase highway length">+</button>
+                </div>
+              </div>
+
+              <div class="pref-field">
+                <div class="stepper-header">
+                  <div>
+                    <div class="field-label" style="margin:0;">Personal Calibration Offset</div>
+                    <div class="pref-hint">Added on top of PC device calibration</div>
+                  </div>
+                  <button type="button" class="reset-link hidden" id="prefCalibrationMsReset">Reset</button>
+                </div>
+                <div class="stepper-control">
+                  <button type="button" class="stepper-btn" id="prefCalibrationMsDec" aria-label="Decrease calibration offset">−</button>
+                  <div class="stepper-val" id="prefCalibrationMsVal">0 ms</div>
+                  <button type="button" class="stepper-btn" id="prefCalibrationMsInc" aria-label="Increase calibration offset">+</button>
+                </div>
+              </div>
+
+              <label class="toggle-row toggle-row-rich" id="prefRangeEnabledRow">
+                <div>
+                  <div class="toggle-title">Range Shift Markers</div>
+                  <div class="pref-hint">Show range guides on chart highway</div>
+                </div>
+                <input id="prefRangeEnabled" type="checkbox">
+              </label>
+
+              <div class="pref-field hidden" id="prefOpenLaneGroup">
+                <label class="field-label" for="prefOpenLane">Dedicated Open Note Lane</label>
+                <select id="prefOpenLane" class="select-input">
+                  <option value="IfChartContainsOpens">If Chart Contains Opens</option>
+                  <option value="Always">Always</option>
+                  <option value="Never">Never</option>
+                </select>
+              </div>
+
+              <div class="pref-field hidden" id="prefSpActivationGroup">
+                <label class="field-label" for="prefSpActivation">Star Power Activation</label>
+                <select id="prefSpActivation" class="select-input">
+                  <option value="Freestyle">Freestyle</option>
+                  <option value="RightmostLane">Rightmost Lane</option>
+                  <option value="RightmostNote">Rightmost Note</option>
+                  <option value="AllNotes">All Notes</option>
+                </select>
+              </div>
+
+              <div id="drumAdvancedSection" class="hidden">
+                <div class="field-label" style="margin-top:4px;margin-bottom:4px;">Drum Kit Options</div>
+                <label class="toggle-row">
+                  <span>Use Cymbal Models</span>
+                  <input id="prefUseCymbalModels" type="checkbox">
+                </label>
+                <label class="toggle-row">
+                  <span>Split Pro Toms &amp; Cymbals</span>
+                  <input id="prefSplitProToms" type="checkbox">
+                </label>
+                <label class="toggle-row">
+                  <span>Swap Snare &amp; Hi-Hat</span>
+                  <input id="prefSwapSnareHiHat" type="checkbox">
+                </label>
+                <label class="toggle-row">
+                  <span>Swap Crash &amp; Ride</span>
+                  <input id="prefSwapCrashRide" type="checkbox">
+                </label>
+              </div>
+
+              <button type="button" class="btn btn-danger btn-sm" id="resetFamilyPrefsBtn" style="width:100%;margin-top:6px;">
+                Reset Guitar to Defaults
+              </button>
+            </div>
+          </details>
+
+          <button class="btn btn-ghost" type="button" id="savePrefsBtn" style="width:100%;margin-top:12px;">
+            Saved ✓
+          </button>
+        </div>
+
+        <!-- HISTORY & SCORES -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+            <strong style="font-size:15px;">Scores &amp; History</strong>
+            <div class="btn-row">
+              <button type="button" class="filter-pill active" id="scoresTabRecent">Recent</button>
+              <button type="button" class="filter-pill" id="scoresTabBests">Best</button>
+            </div>
+          </div>
+          <div id="accountScoresList">
+            <div class="empty" style="padding:14px;">No songs played yet under this account.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- PER-SONG LEADERBOARD MODAL -->
+  <div id="songLbModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div style="min-width:0;">
+          <div id="songLbTitle" style="font-size:17px;font-weight:800;">Song Leaderboard</div>
+          <div id="songLbSub" style="font-size:12px;color:var(--muted);"></div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="songLbCloseBtn">Close</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+        <select id="songLbEventSelect" class="select-input" style="width:auto;flex:1;min-width:130px;padding:6px 10px;font-size:12px;">
+          <option value="">All-Time</option>
+        </select>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;">
+          <input type="checkbox" id="songLbIncludeUnranked">
+          <span>Show unranked</span>
+        </label>
+      </div>
+      <div id="songLbBuckets" class="filter-pills" style="margin-bottom:10px;"></div>
+      <div id="songLbEntries"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js?v=12"></script>
+</body>
+</html>

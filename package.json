@@ -1,0 +1,22 @@
+{
+  "name": "yarg-party-mode",
+  "version": "1.0.0",
+  "description": "Mobile-friendly YARG party mode server, live setlist & song adder, BepInEx bridge plugin, and guided setup wizard",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "setup": "node scripts/install-yarg-party.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check:safety": "node scripts/check-public-safety.mjs",
+    "check:syntax": "node scripts/check-syntax.mjs",
+    "package:release": "node scripts/package-release.mjs",
+    "build-notebook": "python scripts/build_colab_notebook.py"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "qrcode": "^1.5.4"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

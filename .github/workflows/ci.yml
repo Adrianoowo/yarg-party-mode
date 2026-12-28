@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run check:safety
+      - run: npm run check:syntax
+      - run: npm test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m py_compile scripts/build_colab_notebook.py scripts/extract_yarg_assets.py
+
+  verify-plugin:
+    runs-on: windows-latest
+    env:
+      YARG_VERSION: v0.15.0
+      BEPINEX_VERSION: 5.4.23.6
+      BEPINEX_SHA256: 6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Cache official YARG & BepInEx archives
+        id: cache-deps
+        uses: actions/cache@v4
+        with:
+          path: .ci-downloads
+          key: yarg-${{ env.YARG_VERSION }}-bepinex-${{ env.BEPINEX_VERSION }}
+      - name: Download & verify staging assemblies
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path .ci-downloads, .ci-yarg-staging | Out-Null
+          $yargZip = ".ci-downloads/YARG_${env:YARG_VERSION}-Windows-x64.zip"
+          $bepZip = ".ci-downloads/BepInEx_win_x64_${env:BEPINEX_VERSION}.zip"
+          if (-not (Test-Path $yargZip)) {
+            Invoke-WebRequest -Uri "https://github.com/YARC-Official/YARG/releases/download/${env:YARG_VERSION}/YARG_${env:YARG_VERSION}-Windows-x64.zip" -OutFile $yargZip
+          }
+          if (-not (Test-Path $bepZip)) {
+            Invoke-WebRequest -Uri "https://github.com/BepInEx/BepInEx/releases/download/v${env:BEPINEX_VERSION}/BepInEx_win_x64_${env:BEPINEX_VERSION}.zip" -OutFile $bepZip
+          }
+          $actual = (Get-FileHash $bepZip -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $env:BEPINEX_SHA256) {
+            throw "BepInEx SHA-256 mismatch: expected $($env:BEPINEX_SHA256), got $actual"
+          }
+          Expand-Archive -Path $yargZip -DestinationPath .ci-yarg-staging -Force
+          Expand-Archive -Path $bepZip -DestinationPath .ci-yarg-staging -Force
+      - name: Build YargRoomBridge.dll
+        shell: pwsh
+        run: |
+          $yargDir = (Resolve-Path ".ci-yarg-staging").Path
+          if (-not (Test-Path "$yargDir\YARG.exe")) {
+            $nested = Get-ChildItem $yargDir -Directory | Where-Object { Test-Path "$($_.FullName)\YARG.exe" } | Select-Object -First 1
+            if ($nested) { $yargDir = $nested.FullName }
+          }
+          dotnet build plugin/YargRoomBridge.csproj -c Release "-p:YargDir=$yargDir" -p:SkipDeploy=true -p:CopyToDist=true
+          if (-not (Test-Path "plugin/dist/YargRoomBridge.dll")) {
+            throw "Expected plugin/dist/YargRoomBridge.dll to be generated."
+          }

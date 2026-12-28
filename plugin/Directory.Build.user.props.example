@@ -1,0 +1,6 @@
+<Project>
+  <!-- Copy this file to Directory.Build.user.props (gitignored) to point at your local YARG install. -->
+  <PropertyGroup>
+    <YargDir Condition="'$(YargDir)' == ''">C:\Path\To\Your\YARG</YargDir>
+  </PropertyGroup>
+</Project>

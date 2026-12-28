@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Open-source party mode server, phone setlist controller, BepInEx bridge plugin, and guided setup wizard for YARG.">
+  <title>YARG Party Mode — Phone Setlist, Song Adder &amp; Live Bridge</title>
+  <link rel="icon" href="assets/yarg/yarg-logo.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="#top">
+        <img src="assets/yarg/yarg-logo.png" alt="YARG logo" width="38" height="38" class="brand-logo">
+        <span>YARG Party Mode</span>
+      </a>
+      <nav aria-label="Primary navigation" class="top-nav">
+        <a href="#quickstart">Quick Start</a>
+        <a href="#features">Features</a>
+        <a href="#trust">Security &amp; VT</a>
+        <a href="#faq">FAQ</a>
+        <a id="navRepoLink" href="https://github.com" class="pill-link" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="top" class="hero">
+      <div class="shell hero-grid">
+        <div>
+          <span class="eyebrow" id="releaseBadge">Open Source • MIT • Unofficial Community Mod</span>
+          <h1>Turn any YARG room into a phone-driven party.</h1>
+          <p class="hero-copy">
+            Scan a QR code to browse your live YARG library, build a shared setlist, grab new charts from Chorus Encore &amp; RhythmVerse, track Party Accounts &amp; #1 snipes, and optionally run AI charting on Google Colab — all configured through a guided first-run browser wizard.
+          </p>
+          <div class="hero-actions">
+            <a id="downloadLatestBtn" href="#quickstart" class="btn btn-primary">Download Latest Release</a>
+            <a id="openColabBtn" href="https://colab.research.google.com/" class="btn btn-secondary" target="_blank" rel="noopener">Open AI Worker in Colab</a>
+            <a id="viewSourceBtn" href="https://github.com" class="btn btn-ghost" target="_blank" rel="noopener">Inspect Source</a>
+          </div>
+          <p class="hero-meta">
+            Requires Windows 10/11 (x64) &amp; Node.js 22.5+. Official YARG binaries are <strong>never</strong> redistributed — setup clones your YARC install or downloads straight from YARC-Official releases.
+          </p>
+        </div>
+
+        <div class="preview-card" aria-label="Preview of projector QR panel and phone setlist">
+          <div class="preview-head">
+            <span class="dot-group" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="preview-title">Live Room Preview</span>
+          </div>
+          <div class="preview-body">
+            <div class="mock-qr">
+              <div class="mock-qr-grid" aria-hidden="true"></div>
+              <div class="mock-qr-cap">Scan to Join</div>
+              <div class="mock-pill"><span class="dot ok"></span> YARG Live • Menu</div>
+            </div>
+            <div class="mock-list">
+              <div class="mock-row">
+                <span class="mock-num">1</span>
+                <div>
+                  <strong>Everlong</strong>
+                  <span>Foo Fighters • Live Setlist</span>
+                </div>
+                <div class="mock-inst">
+                  <img src="assets/yarg/instruments/guitar.png" alt="Guitar" width="18" height="18">
+                  <img src="assets/yarg/instruments/drums.png" alt="Drums" width="18" height="18">
+                </div>
+              </div>
+              <div class="mock-row">
+                <span class="mock-num">2</span>
+                <div>
+                  <strong>Hysteria</strong>
+                  <span>Muse • Added via Encore</span>
+                </div>
+                <div class="mock-inst">
+                  <img src="assets/yarg/instruments/bass.png" alt="Bass" width="18" height="18">
+                  <img src="assets/yarg/instruments/vocals.png" alt="Vocals" width="18" height="18">
+                </div>
+              </div>
+              <div class="mock-row mock-row-ai">
+                <span class="mock-num">★</span>
+                <div>
+                  <strong>New #1 Snipe!</strong>
+                  <span>Expert Guitar • +14,220 pts</span>
+                </div>
+                <img src="assets/yarg/stars/gold.png" alt="Gold star" width="20" height="20">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart" class="section">
+      <div class="shell">
+        <h2>Up &amp; Running in 3 Steps</h2>
+        <p class="section-sub">No manual <code>.env</code> editing required — the first-run wizard handles game detection, BepInEx, and Cloudflare Tunnel.</p>
+        <div class="steps-grid">
+          <article class="step-card">
+            <div class="step-badge">1</div>
+            <h3>Download the Release Zip</h3>
+            <p>Grab the latest CI-built zip from GitHub Releases (includes readable server JS source and the compiled <code>YargRoomBridge.dll</code> plugin).</p>
+          </article>
+          <article class="step-card">
+            <div class="step-badge">2</div>
+            <h3>Run <code>start-party-mode.bat</code></h3>
+            <p>Checks Node.js (&ge; 22.5), installs the two tiny npm packages (<code>adm-zip</code> &amp; <code>qrcode</code>), and opens the local setup wizard automatically.</p>
+          </article>
+          <article class="step-card">
+            <div class="step-badge">3</div>
+            <h3>Finish <code>/setup</code> &amp; Scan QR</h3>
+            <p>Clone your YARC Launcher install (keeping the original untouched) or fetch official YARG + SHA-256-verified BepInEx, pick your Charts folder, and go live!</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section section-alt">
+      <div class="shell">
+        <h2>Everything Built for Live Rooms</h2>
+        <p class="section-sub">Runs quietly on the host PC (~40 MB RAM for the Node server) alongside YARG.</p>
+        <div class="features-grid">
+          <article class="feature-card">
+            <img src="assets/yarg/instruments/guitar.png" alt="" width="28" height="28" class="feature-icon">
+            <h3>Live Setlist &amp; Playlists</h3>
+            <p>Browse and filter YARG's live installed library by instrument, genre, decade, difficulty, or source. Queue, reorder, highlight, and start songs from any phone.</p>
+          </article>
+          <article class="feature-card">
+            <img src="assets/yarg/instruments/drums.png" alt="" width="28" height="28" class="feature-icon">
+            <h3>Encore &amp; RhythmVerse Search</h3>
+            <p>Search custom charts alongside your local library with duplicate badges. Downloads extract straight into <code>Charts\Downloaded\</code> and trigger an automatic menu rescan.</p>
+          </article>
+          <article class="feature-card">
+            <img src="assets/yarg/instruments/keys.png" alt="" width="28" height="28" class="feature-icon">
+            <h3>Optional Colab AI Worker</h3>
+            <p>Queue unmapped songs for 1-at-a-time AI charting on a free Google Colab T4 GPU. Every song runs in an isolated subprocess so RAM and VRAM never leak.</p>
+          </article>
+          <article class="feature-card">
+            <img src="assets/yarg/stars/gold.png" alt="" width="28" height="28" class="feature-icon">
+            <h3>Party Accounts &amp; Leaderboards</h3>
+            <p>Decouples physical controllers from players so scores, FCs, #1 snipes, head-to-head matchups, and preferences follow each player across instruments.</p>
+          </article>
+          <article class="feature-card">
+            <img src="assets/yarg/instruments/vocals.png" alt="" width="28" height="28" class="feature-icon">
+            <h3>Host Control &amp; In-Game Overlays</h3>
+            <p>Single-host menu lock with guitar/drum hijack combos, configurable permanent QR overlay, and non-intrusive gameplay confirmation toasts.</p>
+          </article>
+          <article class="feature-card">
+            <img src="assets/yarg/instruments/bass.png" alt="" width="28" height="28" class="feature-icon">
+            <h3>Discord Integration &amp; RPC Fix</h3>
+            <p>Optional Discord OAuth login, webhook #1 snipe alerts and event recaps, remote host whitelist, and fixed Discord Rich Presence album art lookups inside YARG.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="trust" class="section">
+      <div class="shell">
+        <h2>Security, Transparency &amp; VirusTotal</h2>
+        <p class="section-sub">
+          This is an open-source, community-built (and AI-assisted / vibecoded) project from an independent developer. You shouldn't have to blindly trust an unsigned download — verify everything yourself.
+        </p>
+
+        <div class="trust-grid">
+          <div class="trust-card">
+            <h3>What is verified in CI</h3>
+            <ul>
+              <li><strong>Built on GitHub Actions:</strong> Release zips and <code>YargRoomBridge.dll</code> are compiled publicly from tagged commits on <code>main</code> — never packaged privately on a laptop.</li>
+              <li><strong>SHA-256 Checksums + Attestations:</strong> Every release ships <code>SHA256SUMS.txt</code> and GitHub Artifact Build Provenance attestations.</li>
+              <li><strong>VirusTotal Scans:</strong> Release workflows compute hashes and (when configured) upload the zip and DLL straight to VirusTotal, publishing exact report links in the release notes.</li>
+              <li><strong>Pinned Upstream Hashes:</strong> Official BepInEx downloads are verified against a pinned SHA-256 before extraction.</li>
+            </ul>
+            <div class="trust-links">
+              <a id="vtChecksumsLink" href="#trust" class="btn btn-ghost btn-sm" target="_blank" rel="noopener">SHA256SUMS.txt</a>
+              <a id="actionsRunsLink" href="https://github.com" class="btn btn-ghost btn-sm" target="_blank" rel="noopener">GitHub Actions Builds</a>
+              <a id="securityDocLink" href="https://github.com" class="btn btn-ghost btn-sm" target="_blank" rel="noopener">Read SECURITY.md</a>
+            </div>
+          </div>
+
+          <div class="trust-card">
+            <h3>Why might Windows or AV warn?</h3>
+            <ul>
+              <li><strong>Unsigned indie binaries:</strong> Code-signing certificates cost hundreds per year, so SmartScreen may show "Unknown publisher."</li>
+              <li><strong>BepInEx plugin loading:</strong> BepInEx injects mods into Unity games via <code>winhttp.dll</code> (Doorstop), which heuristic scanners sometimes flag.</li>
+              <li><strong><code>cloudflared.exe</code> tunnel:</strong> The official Cloudflare binary creates an HTTPS tunnel so phones can join without port forwarding.</li>
+              <li><strong>Readable by design:</strong> The server is plain Node.js source — no obfuscated or PyInstaller-packed mega-executables.</li>
+            </ul>
+            <p class="verify-cmd-label">Verify your downloaded zip in PowerShell:</p>
+            <pre class="code-box"><code>Get-FileHash .\yarg-party-mode-*-win-x64.zip -Algorithm SHA256</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="section section-alt">
+      <div class="shell">
+        <section class="accordion" aria-labelledby="faqHeading">
+          <h2 id="faqHeading">Frequently Asked Questions</h2>
+
+          <details>
+            <summary>Does this touch or break my official YARC Launcher install?</summary>
+            <div class="faq-body">
+              <p>No. The default recommended setup mode clones your existing YARG install into a separate folder and optionally backs up your saves first. Your official YARC Launcher install stays completely untouched.</p>
+            </div>
+          </details>
+
+          <details>
+            <summary>Why isn't YARG.exe included in the download?</summary>
+            <div class="faq-body">
+              <p>We never redistribute YARG binaries or your personal files. The <code>/setup</code> wizard either clones your local YARC Launcher copy or downloads the official release zip straight from <code>YARC-Official/YARG</code> on GitHub.</p>
+            </div>
+          </details>
+
+          <details>
+            <summary>Do I need a GPU or Google Colab to use this?</summary>
+            <div class="faq-body">
+              <p>No. Live setlists, browsing your installed library, searching Chorus Encore &amp; RhythmVerse, Party Accounts, and leaderboards all run on CPU with ~40 MB of server RAM. Google Colab is completely optional for AI-generating missing charts.</p>
+            </div>
+          </details>
+
+          <details>
+            <summary>Can I run this strictly on local Wi-Fi without Cloudflare Tunnel?</summary>
+            <div class="faq-body">
+              <p>Yes. Choose <strong>LAN / Local Wi-Fi Only</strong> in Step 3 of the <code>/setup</code> wizard (or set <code>DISABLE_TUNNEL=true</code> in <code>.env</code>). The QR code will automatically point to your laptop's LAN IP.</p>
+            </div>
+          </details>
+
+          <details>
+            <summary>How do I update when YARG releases a new version?</summary>
+            <div class="faq-body">
+              <p>Open <code>/setup</code> again and re-run Step 1 to clone your updated YARC install into your Party Mode folder. Existing <code>BepInEx/config/</code> settings are preserved automatically.</p>
+            </div>
+          </details>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="shell footer-inner">
+      <p>
+        <strong>YARG Party Mode</strong> — MIT License. Unofficial community project; not affiliated with or endorsed by YARC or YARG.
+      </p>
+      <p>
+        Powered by <a href="https://github.com/YARC-Official/YARG" target="_blank" rel="noopener">YARG</a>, <a href="https://github.com/BepInEx/BepInEx" target="_blank" rel="noopener">BepInEx</a>, and <a href="https://github.com/cloudflare/cloudflared" target="_blank" rel="noopener">Cloudflare Tunnel</a>.
+      </p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

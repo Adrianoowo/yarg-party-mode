@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>YARG Party Mode — Setup Wizard</title>
+  <link rel="icon" href="/assets/yarg/yarg-logo.png">
+  <link rel="stylesheet" href="/styles.css?v=9">
+  <style>
+    :root {
+      color-scheme: dark;
+      accent-color: var(--accent);
+    }
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+    .setup-shell {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 18px 16px 64px;
+    }
+    .progress-tracker {
+      list-style: none;
+      margin: 12px 0 20px;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 560px) {
+      .progress-tracker {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .progress-step {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .progress-step .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      font-size: 0.78rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .progress-step[aria-current="step"] {
+      color: var(--text);
+      border-color: var(--accent);
+      background: rgba(79, 140, 255, 0.14);
+    }
+    .progress-step[aria-current="step"] .step-num {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .progress-step.done {
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+    .progress-step.done .step-num {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #07140c;
+    }
+    .wizard-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .wizard-card h2 {
+      margin: 0 0 6px;
+      font-size: 1.25rem;
+    }
+    .wizard-card h2:focus {
+      outline: none;
+    }
+    .wizard-lead {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+    .preflight-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .preflight-pill {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 0.84rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .setup-field {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.3rem;
+      margin-block-end: 1.25rem;
+    }
+    .setup-field label {
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--text);
+    }
+    .setup-hint {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .setup-field input[type="text"],
+    .setup-field input[type="url"],
+    .setup-field input[type="password"],
+    .setup-field textarea {
+      width: 100%;
+      font: inherit;
+      font-size: max(1rem, 1em);
+      min-height: 48px;
+      padding: 0.7rem 0.85rem;
+      border-radius: 10px;
+      border: 1px solid #485678;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .setup-field textarea {
+      min-height: 92px;
+      resize: vertical;
+    }
+    .setup-field :is(input, textarea):focus-visible,
+    .setup-radio:focus-visible,
+    .wizard-actions button:focus-visible,
+    summary:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .setup-error {
+      display: none;
+      color: #fca5a5;
+      font-size: 0.84rem;
+      margin-top: 2px;
+    }
+    :is(:user-invalid, .user-invalid-fallback) {
+      border-color: var(--danger) !important;
+      background-color: rgba(239, 68, 68, 0.08) !important;
+    }
+    :is(:user-invalid, .user-invalid-fallback) + .setup-error,
+    .secret-row:has(:is(:user-invalid, .user-invalid-fallback)) + .setup-error {
+      display: block;
+    }
+    .setup-fieldset {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 0 0 1.25rem;
+    }
+    .setup-fieldset legend {
+      padding: 0 6px;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .radio-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 8px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .radio-option:hover {
+      background: var(--surface-2);
+    }
+    .radio-option input[type="radio"] {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+    .radio-option label {
+      cursor: pointer;
+      flex: 1;
+      font-weight: 600;
+      font-size: 0.94rem;
+    }
+    .radio-desc {
+      display: block;
+      font-weight: 400;
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-top: 2px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      margin-block-end: 1rem;
+    }
+    .check-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+    .secret-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .secret-row input {
+      flex: 1;
+    }
+    .setup-log {
+      margin: 10px 0 0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #070a10;
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.78rem;
+      color: #a9b6d1;
+      max-height: 180px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+    .install-list {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .install-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .install-item code {
+      word-break: break-all;
+      font-size: 0.8rem;
+      color: #bfd4ff;
+    }
+    .setup-accordion details {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg);
+      margin-bottom: 12px;
+      padding: 0 14px;
+    }
+    .setup-accordion summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 0.5ch;
+      padding: 14px 0;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.96rem;
+    }
+    .setup-accordion summary::before {
+      content: "▸";
+      display: inline-block;
+      transition: rotate 0.2s ease;
+    }
+    .setup-accordion details[open] > summary::before {
+      rotate: 90deg;
+    }
+    .setup-accordion details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      contain: layout;
+    }
+    .setup-accordion details:not([open])::details-content {
+      block-size: 0;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .setup-accordion details::details-content {
+        transition: block-size 0.25s ease, content-visibility 0.25s ease, display 0.25s ease;
+        transition-behavior: allow-discrete;
+      }
+    }
+    .accordion-body {
+      padding-bottom: 14px;
+    }
+    .wizard-actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+    .wizard-actions .btn {
+      min-height: 48px;
+      padding: 0 20px;
+    }
+    .copy-box {
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.82rem;
+      word-break: break-all;
+      margin-bottom: 8px;
+    }
+    .done-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .done-grid .btn {
+      min-height: 48px;
+      text-align: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="setup-shell">
+    <header class="site-header" style="margin-bottom:8px;">
+      <div class="brand">
+        <div class="brand-badge brand-logo-wrap"><img src="/assets/yarg/yarg-logo.png" alt="YARG" class="brand-logo"></div>
+        <div class="brand-text">
+          <h1>YARG Party Mode Setup</h1>
+          <p id="setupHeaderSub">Guided first-run configuration (localhost only)</p>
+        </div>
+      </div>
+      <a href="/host" class="btn btn-ghost btn-sm">Host Panel</a>
+    </header>
+
+    <div id="setupRemoteBlock" class="wizard-card hidden">
+      <h2>Local PC Access Required</h2>
+      <p class="wizard-lead">
+        For security, the Setup Wizard can only be used directly on the host PC running the server.
+        Open <code>http://127.0.0.1:3847/setup</code> on that computer.
+      </p>
+      <a href="/" class="btn btn-primary">Back to Guest View</a>
+    </div>
+
+    <div id="setupApp" class="hidden">
+      <nav aria-label="Setup progress">
+        <ol class="progress-tracker" id="progressTracker">
+          <li class="progress-step" data-step-ind="1" aria-current="step"><span class="step-num">1</span><span>YARG &amp; Plugin</span></li>
+          <li class="progress-step" data-step-ind="2"><span class="step-num">2</span><span>Song Folders</span></li>
+          <li class="progress-step" data-step-ind="3"><span class="step-num">3</span><span>Phone Access</span></li>
+          <li class="progress-step" data-step-ind="4"><span class="step-num">4</span><span>Extras &amp; Launch</span></li>
+        </ol>
+      </nav>
+
+      <div id="setupLiveStatus" class="visually-hidden" aria-live="polite"></div>
+
+      <form id="setupForm" action="/api/setup/config" method="POST" novalidate>
+        <!-- STEP 1: YARG & PLUGIN -->
+        <section class="wizard-card" data-wizard-step="1" aria-labelledby="step1Heading">
+          <h2 id="step1Heading" tabindex="-1">Step 1: YARG &amp; Bridge Plugin</h2>
+          <p class="wizard-lead">
+            YARG binaries are never bundled in this repo. Choose whether to clone an existing YARC Launcher install, download official YARG from GitHub, or patch a folder you already have.
+          </p>
+
+          <div class="preflight-grid" id="preflightGrid"></div>
+
+          <div id="detectedInstallsWrap" class="hidden">
+            <p style="font-size:0.86rem;font-weight:600;margin:0 0 8px;">Detected YARG Installations</p>
+            <div class="install-list" id="detectedInstallsList"></div>
+          </div>
+
+          <fieldset class="setup-fieldset">
+            <legend>How should YARG Party Mode be prepared?</legend>
+            <div class="radio-option">
+              <input type="radio" id="modeClone" name="yargMode" value="clone" checked>
+              <label for="modeClone">Clone an existing YARG install (Recommended)
+                <span class="radio-desc">Keeps your official YARC Launcher copy completely untouched.</span>
+              </label>
+            </div>
+            <div class="radio-option">
+              <input type="radio" id="modeDownload" name="yargMode" value="download">
+              <label for="modeDownload">Download official YARG <span id="officialYargVer">v0.15.0</span> from GitHub
+                <span class="radio-desc">Fetches ~128 MB directly from YARC-Official/YARG Releases + verified BepInEx.</span>
+              </label>
+            </div>
+            <div class="radio-option">
+              <input type="radio" id="modePatch" name="yargMode" value="patch">
+              <label for="modePatch">Patch an existing YARG folder in place
+                <span class="radio-desc">Only adds BepInEx and YargRoomBridge.dll to the folder you pick.</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="setup-field" id="sourceDirField">
+            <label for="sourceYargDir">Source YARG folder (containing YARG.exe)</label>
+            <span class="setup-hint" id="sourceDirHint">Auto-filled if detected above.</span>
+            <input type="text" id="sourceYargDir" name="sourceYargDir" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="sourceDirHint">
+          </div>
+
+          <div class="setup-field" id="targetDirField">
+            <label for="targetYargDir">Target Party Mode YARG folder</label>
+            <span class="setup-hint" id="targetDirHint">Leave blank to use the default <code>.\YARG</code> folder beside this server.</span>
+            <input type="text" id="targetYargDir" name="targetYargDir" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="targetDirHint">
+          </div>
+
+          <div class="check-row">
+            <input type="checkbox" id="backupSaves" name="backupSaves" checked>
+            <label for="backupSaves">Back up my existing YARG saves before installing</label>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-primary" id="installYargBtn">Install / Verify YARG Party Mode</button>
+            <span id="yargVerifyBadge" class="badge">Not checked yet</span>
+          </div>
+
+          <div id="installProgressBox" class="hidden" style="margin-top:14px;">
+            <div style="display:flex;justify-content:space-between;font-size:0.86rem;margin-bottom:4px;">
+              <strong id="installStepLabel">Preparing...</strong>
+              <span id="installPctLabel">0%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="installProgressFill" style="width:2%;"></div></div>
+            <pre class="setup-log" id="installLogs"></pre>
+          </div>
+
+          <div class="wizard-actions">
+            <span></span>
+            <button type="button" class="btn btn-primary" data-next="2" enterkeyhint="next">Next: Song Folders</button>
+          </div>
+        </section>
+
+        <!-- STEP 2: SONG FOLDERS -->
+        <section class="wizard-card hidden" data-wizard-step="2" aria-labelledby="step2Heading">
+          <h2 id="step2Heading" tabindex="-1">Step 2: Song Folders &amp; Queue Limits</h2>
+          <p class="wizard-lead">
+            Choose where downloaded charts and optional AI-generated charts are saved. Add any extra folders so duplicate songs show an "Already in YARG" badge.
+          </p>
+
+          <div class="setup-field">
+            <label for="chartsDir">Main Charts folder <span aria-hidden="true">*</span></label>
+            <span class="setup-hint" id="chartsDirHint">New downloads go into <code>Downloaded\</code> and AI charts into <code>autogenerated\</code> inside this folder.</span>
+            <input type="text" id="chartsDir" name="chartsDir" required autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="chartsDirHint" data-error="chartsDirError" enterkeyhint="next">
+            <div id="chartsDirError" class="setup-error"><span role="img" aria-label="Error">❌</span> Please enter a folder path for your YARG charts.</div>
+          </div>
+
+          <div class="setup-field">
+            <label for="extraChartDirs">Extra song folders (optional, read-only duplicate check)</label>
+            <span class="setup-hint" id="extraChartsHint">One folder per line, or separated with semicolons (<code>;</code>).</span>
+            <textarea id="extraChartDirs" name="extraChartDirs" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="extraChartsHint"></textarea>
+          </div>
+
+          <div class="setup-field">
+            <label for="maxActiveAiPerDevice">Max active/queued AI songs per guest phone</label>
+            <span class="setup-hint" id="maxAiHint">Whole number between 1 and 20 (default: 2).</span>
+            <input type="text" id="maxActiveAiPerDevice" name="maxActiveAiPerDevice" inputmode="numeric" pattern="([1-9]|1[0-9]|20)" required aria-describedby="maxAiHint" data-error="maxAiError" enterkeyhint="next">
+            <div id="maxAiError" class="setup-error"><span role="img" aria-label="Error">❌</span> Enter a whole number from 1 to 20.</div>
+          </div>
+
+          <div class="wizard-actions">
+            <button type="button" class="btn btn-ghost" data-prev="1" enterkeyhint="previous">Back</button>
+            <button type="button" class="btn btn-primary" data-next="3" enterkeyhint="next">Next: Phone Access</button>
+          </div>
+        </section>
+
+        <!-- STEP 3: PHONE ACCESS -->
+        <section class="wizard-card hidden" data-wizard-step="3" aria-labelledby="step3Heading">
+          <h2 id="step3Heading" tabindex="-1">Step 3: Phone Access &amp; Tunnel</h2>
+          <p class="wizard-lead">
+            Pick how guests connect from their phones when scanning the QR code. Cloudflare's official <code>cloudflared.exe</code> is downloaded automatically when needed.
+          </p>
+
+          <fieldset class="setup-fieldset">
+            <legend>Remote access mode</legend>
+            <div class="radio-option">
+              <input type="radio" id="tunnelQuick" name="tunnelMode" value="quick" checked>
+              <label for="tunnelQuick">Cloudflare Quick Tunnel — Zero Config (Recommended)
+                <span class="radio-desc">Generates a fresh HTTPS <code>*.trycloudflare.com</code> link automatically every session.</span>
+              </label>
+            </div>
+            <div class="radio-option">
+              <input type="radio" id="tunnelNamed" name="tunnelMode" value="named">
+              <label for="tunnelNamed">Named Cloudflare Tunnel — Custom Domain
+                <span class="radio-desc">Use your own Cloudflare Tunnel token and fixed URL (ideal for Discord OAuth callbacks).</span>
+              </label>
+            </div>
+            <div class="radio-option">
+              <input type="radio" id="tunnelLan" name="tunnelMode" value="lan">
+              <label for="tunnelLan">LAN / Local Wi-Fi Only
+                <span class="radio-desc">No external tunnel. Guests must be on the same local network.</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div id="namedTunnelFields" class="hidden">
+            <div class="setup-field">
+              <label for="cloudflareTunnelToken">Cloudflare Tunnel Token</label>
+              <span class="setup-hint" id="cfTokenHint">Leave blank to keep any existing saved token.</span>
+              <div class="secret-row">
+                <input type="password" id="cloudflareTunnelToken" name="cloudflareTunnelToken" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="cfTokenHint">
+                <button type="button" class="btn btn-ghost btn-sm toggle-secret" data-target="cloudflareTunnelToken" aria-pressed="false" aria-label="Show token">Show</button>
+              </div>
+            </div>
+
+            <div class="setup-field">
+              <label for="publicUrlOverride">Public URL (e.g. https://yarg.example.com)</label>
+              <span class="setup-hint" id="pubUrlHint">Used in QR codes and Discord redirect callbacks.</span>
+              <input type="url" id="publicUrlOverride" name="publicUrlOverride" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="pubUrlHint" data-error="pubUrlError">
+              <div id="pubUrlError" class="setup-error"><span role="img" aria-label="Error">❌</span> Enter a full URL starting with https:// or http://.</div>
+            </div>
+          </div>
+
+          <div class="check-row">
+            <input type="checkbox" id="openDisplay" name="openDisplay" checked>
+            <label for="openDisplay">Automatically open the QR Display and Host Panel on startup</label>
+          </div>
+
+          <div class="wizard-actions">
+            <button type="button" class="btn btn-ghost" data-prev="2" enterkeyhint="previous">Back</button>
+            <button type="button" class="btn btn-primary" data-next="4" enterkeyhint="next">Next: Extras &amp; Launch</button>
+          </div>
+        </section>
+
+        <!-- STEP 4: EXTRAS & LAUNCH -->
+        <section class="wizard-card hidden" data-wizard-step="4" aria-labelledby="step4Heading">
+          <h2 id="step4Heading" tabindex="-1">Step 4: Optional Extras &amp; Finish</h2>
+          <p class="wizard-lead">
+            Everything below is optional and can be configured later from <code>/setup</code> or <code>.env</code>. Click <strong>Save Setup &amp; Finish</strong> to complete onboarding.
+          </p>
+
+          <div class="setup-accordion">
+            <details>
+              <summary>Discord OAuth, Webhooks &amp; Remote Host IDs (Optional)</summary>
+              <div class="accordion-body">
+                <div class="setup-field">
+                  <label for="discordClientId">Discord Application Client ID</label>
+                  <input type="text" id="discordClientId" name="discordClientId" autocorrect="off" autocapitalize="none" spellcheck="false">
+                </div>
+                <div class="setup-field">
+                  <label for="discordClientSecret">Discord Client Secret</label>
+                  <span class="setup-hint" id="dcSecretHint">Leave blank to keep any existing saved secret.</span>
+                  <div class="secret-row">
+                    <input type="password" id="discordClientSecret" name="discordClientSecret" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="dcSecretHint">
+                    <button type="button" class="btn btn-ghost btn-sm toggle-secret" data-target="discordClientSecret" aria-pressed="false" aria-label="Show secret">Show</button>
+                  </div>
+                </div>
+                <div class="setup-field">
+                  <label for="discordWebhookUrl">Discord Webhook URL (#1 snipe alerts &amp; recaps)</label>
+                  <span class="setup-hint" id="dcWhHint">Leave blank to keep any existing saved webhook URL.</span>
+                  <input type="url" id="discordWebhookUrl" name="discordWebhookUrl" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="dcWhHint" data-error="dcWhError">
+                  <div id="dcWhError" class="setup-error"><span role="img" aria-label="Error">❌</span> Enter a valid Discord webhook URL (https://discord.com/api/webhooks/...).</div>
+                </div>
+                <div class="setup-field">
+                  <label for="hostDiscordIds">Remote Host Discord User IDs</label>
+                  <span class="setup-hint" id="dcIdsHint">Comma-separated numeric IDs allowed to open <code>/host</code> remotely.</span>
+                  <input type="text" id="hostDiscordIds" name="hostDiscordIds" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="dcIdsHint">
+                </div>
+              </div>
+            </details>
+
+            <details>
+              <summary>Google Colab AI Chart Worker (Optional)</summary>
+              <div class="accordion-body">
+                <p style="font-size:0.86rem;color:var(--muted);margin:0 0 10px;">
+                  Upload <code>colab/yarg_room_worker.ipynb</code> to Google Colab with a T4 GPU runtime, run Step 1, then paste these credentials into Step 5:
+                </p>
+                <div class="copy-box" id="colabCredsBox">Loading credentials...</div>
+                <button type="button" class="btn btn-ghost btn-sm" id="copyColabCredsBtn">Copy Colab Credentials</button>
+              </div>
+            </details>
+          </div>
+
+          <div id="setupSubmitError" class="banner warn hidden" style="margin-top:12px;"></div>
+
+          <div class="wizard-actions">
+            <button type="button" class="btn btn-ghost" data-prev="3" enterkeyhint="previous">Back</button>
+            <button type="submit" class="btn btn-primary" id="saveSetupBtn" enterkeyhint="done">Save Setup &amp; Finish</button>
+          </div>
+        </section>
+      </form>
+
+      <!-- SUCCESS CARD -->
+      <section class="wizard-card hidden" id="setupDoneCard" aria-labelledby="doneHeading">
+        <h2 id="doneHeading" tabindex="-1">You're Ready to Play!</h2>
+        <p class="wizard-lead" id="setupDoneSummary">
+          Configuration saved to <code>data/runtime-config.json</code>.
+        </p>
+        <div id="restartNotice" class="banner warn hidden">
+          Tunnel or Discord secret settings changed — restart <code>start-party-mode.bat</code> once to apply them.
+        </div>
+        <div class="done-grid">
+          <button type="button" class="btn btn-primary" id="launchYargNowBtn">Launch YARG Now</button>
+          <a href="/display" class="btn btn-ghost">Open Projector Display</a>
+          <a href="/host" class="btn btn-ghost">Open Host Panel</a>
+          <a href="/" class="btn btn-ghost">Open Guest View</a>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/setup.js?v=1"></script>
+</body>
+</html>
