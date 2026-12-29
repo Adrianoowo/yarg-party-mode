@@ -128,39 +128,448 @@
 
     <section id="features" class="section section-alt">
       <div class="shell">
-        <h2>Everything Built for Live Rooms</h2>
-        <p class="section-sub">Runs quietly on the host PC (~40 MB RAM for the Node server) alongside YARG.</p>
-        <div class="features-grid">
-          <article class="feature-card">
-            <img src="assets/yarg/instruments/guitar.png" alt="" width="28" height="28" class="feature-icon">
-            <h3>Live Setlist &amp; Playlists</h3>
-            <p>Browse and filter YARG's live installed library by instrument, genre, decade, difficulty, or source. Queue, reorder, highlight, and start songs from any phone.</p>
-          </article>
-          <article class="feature-card">
-            <img src="assets/yarg/instruments/drums.png" alt="" width="28" height="28" class="feature-icon">
-            <h3>Encore &amp; RhythmVerse Search</h3>
-            <p>Search custom charts alongside your local library with duplicate badges. Downloads extract straight into <code>Charts\Downloaded\</code> and trigger an automatic menu rescan.</p>
-          </article>
-          <article class="feature-card">
-            <img src="assets/yarg/instruments/keys.png" alt="" width="28" height="28" class="feature-icon">
-            <h3>Optional Colab AI Worker</h3>
-            <p>Queue unmapped songs for 1-at-a-time AI charting on a free Google Colab T4 GPU. Every song runs in an isolated subprocess so RAM and VRAM never leak.</p>
-          </article>
-          <article class="feature-card">
-            <img src="assets/yarg/stars/gold.png" alt="" width="28" height="28" class="feature-icon">
-            <h3>Party Accounts &amp; Leaderboards</h3>
-            <p>Decouples physical controllers from players so scores, FCs, #1 snipes, head-to-head matchups, and preferences follow each player across instruments.</p>
-          </article>
-          <article class="feature-card">
-            <img src="assets/yarg/instruments/vocals.png" alt="" width="28" height="28" class="feature-icon">
-            <h3>Host Control &amp; In-Game Overlays</h3>
-            <p>Single-host menu lock with guitar/drum hijack combos, configurable permanent QR overlay, and non-intrusive gameplay confirmation toasts.</p>
-          </article>
-          <article class="feature-card">
-            <img src="assets/yarg/instruments/bass.png" alt="" width="28" height="28" class="feature-icon">
-            <h3>Discord Integration &amp; RPC Fix</h3>
-            <p>Optional Discord OAuth login, webhook #1 snipe alerts and event recaps, remote host whitelist, and fixed Discord Rich Presence album art lookups inside YARG.</p>
-          </article>
+        <span class="eyebrow eyebrow-ai">YargRoomBridge Plugin + Party Server</span>
+        <h2>What This Build Has That Normal YARG Doesn&rsquo;t</h2>
+        <p class="section-sub">
+          Stock YARG is great for solo play, but living-room parties quickly hit friction. This build extends YARG in-game through <code>YargRoomBridge.dll</code> and pairs it with a lightweight local web server (~40 MB RAM). Click any screenshot to inspect it full-size.
+        </p>
+
+        <!-- SUBSECTION 1: INSIDE YARG -->
+        <div class="feature-group">
+          <div class="feature-group-head">
+            <h3>Inside YARG &mdash; In-Game Modded Features</h3>
+            <span class="group-pill">BepInEx Mod &bull; 6 Upgrades</span>
+          </div>
+
+          <div class="showcase-grid">
+            <article class="showcase-card">
+              <button
+                type="button"
+                class="shot-btn"
+                data-lightbox-src="assets/screenshots/yarg-party-settings.webp"
+                data-lightbox-title="Native In-Game Party Settings Tab"
+                data-lightbox-caption="Dedicated Party tab inside YARG Settings controlling Single Host Menu Control, Party Accounts Mode, QR Code Display/Size, and In-Game Confirmation Toasts."
+                aria-label="Open full-size screenshot: Native In-Game Party Settings Tab"
+              >
+                <span class="shot-frame">
+                  <img
+                    src="assets/screenshots/yarg-party-settings.webp"
+                    alt="YARG Settings menu showing the custom Party tab with Single Host Menu Control, Party Accounts Mode, QR Code Display, and In-Game Confirmation Toasts"
+                    width="1280"
+                    height="720"
+                    loading="lazy"
+                    decoding="async"
+                  >
+                </span>
+                <span class="shot-zoom-badge" aria-hidden="true">Click to zoom</span>
+              </button>
+              <div class="showcase-body">
+                <h4>Native In-Game <code>Party</code> Settings Tab</h4>
+                <p>Configure every party mod behavior live inside YARG&rsquo;s own Settings menu &mdash; no manual INI file editing or game restarts needed.</p>
+                <div class="delta-pair">
+                  <div class="delta-item delta-normal"><strong>Normal YARG:</strong> No party settings tab, QR overlay, or host lock.</div>
+                  <div class="delta-item delta-mod"><strong>This Build:</strong> Toggle Host Lock, Accounts Mode, QR mode/size, and toast corner on the fly.</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="showcase-card">
+              <button
+                type="button"
+                class="shot-btn"
+                data-lightbox-src="assets/screenshots/yarg-devices-assigned.webp"
+                data-lightbox-title="Hardware Devices Menu &amp; Decoupled Accounts"
+                data-lightbox-caption="Profiles are reworked into physical hardware Devices (Drums, Riffmaster) so any party member can assign their phone Account without disturbing instrument calibration."
+                aria-label="Open full-size screenshot: Hardware Devices Menu and Decoupled Accounts"
+              >
+                <span class="shot-frame">
+                  <img
+                    src="assets/screenshots/yarg-devices-assigned.webp"
+                    alt="YARG Devices menu showing Drums assigned to Maya and Riffmaster assigned to Alex [HOST] with the Assigned Player sidebar card"
+                    width="1280"
+                    height="720"
+                    loading="lazy"
+                    decoding="async"
+                  >
+                </span>
+                <span class="shot-zoom-badge" aria-hidden="true">Click to zoom</span>
+              </button>
+              <div class="showcase-body">
+                <h4>Hardware <code>Devices</code> &amp; Decoupled Accounts</h4>
+                <p>Separates physical controllers (calibration, bindings, hardware inputs) from players. Assign any phone Account &mdash; or walk-up Guest &mdash; straight from the Devices sidebar.</p>
+                <div class="delta-pair">
+                  <div class="delta-item delta-normal"><strong>Normal YARG:</strong> Scores and prefs are locked to a single controller profile.</div>
+                  <div class="delta-item delta-mod"><strong>This Build:</strong> Scores, FCs, and prefs follow each Account across any instrument.</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="showcase-card">
+              <button
+                type="button"
+                class="shot-btn"
+                data-lightbox-src="assets/screenshots/yarg-readyup-swap.webp"
+                data-lightbox-title="Ready-Up PLAYER Hot-Swap &amp; Online Picker"
+                data-lightbox-caption="Swap players directly from the Ready-Up screen with live green/grey presence dots showing who is currently signed in on their phone."
+                aria-label="Open full-size screenshot: Ready-Up PLAYER Hot-Swap and Online Picker"
+              >
+                <span class="shot-frame">
+                  <img
+                    src="assets/screenshots/yarg-readyup-swap.webp"
+                    alt="YARG Select Instrument screen showing the Drums - Select Player hot-swap list with Guest, online green dots for Alex, Maya, and Jordan, and grey dot for Sam"
+                    width="1280"
+                    height="720"
+                    loading="lazy"
+                    decoding="async"
+                  >
+                </span>
+                <span class="shot-zoom-badge" aria-hidden="true">Click to zoom</span>
+              </button>
+              <div class="showcase-body">
+                <h4>Ready-Up <code>PLAYER</code> Hot-Swap Picker</h4>
+                <p>Passing the guitar or drum sticks between songs takes one click. Live green dots surface guests who are currently online on the web app, and <code>Guest</code> stays on top for walk-ups.</p>
+                <div class="delta-pair">
+                  <div class="delta-item delta-normal"><strong>Normal YARG:</strong> Back out to Profiles menu every time someone swaps seats.</div>
+                  <div class="delta-item delta-mod"><strong>This Build:</strong> Instant swap at Ready-Up with Guest Lefty Flip and smart Move Host prompt.</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="showcase-card">
+              <button
+                type="button"
+                class="shot-btn"
+                data-lightbox-src="assets/screenshots/yarg-music-library-qr.webp"
+                data-lightbox-title="Permanent QR Overlay &amp; Single-Host Menu Control"
+                data-lightbox-caption="Music Library embeds a clickable Scan to Join QR code, shows active player [HOST] tags, and replaces Play A Show with Change Host."
+                aria-label="Open full-size screenshot: Permanent QR Overlay and Single-Host Menu Control"
+              >
+                <span class="shot-frame">
+                  <img
+                    src="assets/screenshots/yarg-music-library-qr.webp"
+                    alt="YARG Music Library with a permanent Scan to Join QR code in the header, Alex [HOST] in the HUD, and Change Host / (Hold) Start The Set in the bottom bar"
+                    width="1280"
+                    height="720"
+                    loading="lazy"
+                    decoding="async"
+                  >
+                </span>
+                <span class="shot-zoom-badge" aria-hidden="true">Click to zoom</span>
+              </button>
+              <div class="showcase-body">
+                <h4>Permanent QR Overlay &amp; Single-Host Lock</h4>
+                <p>A crisp, clickable QR code lives in Song Select (and optionally gameplay). Only the <code>[HOST]</code> can drive menus &mdash; hijack anytime via guitar (<code>G,G,R,R,Y,Y,B,B,O,O</code>) or drums (<code>R,R,Up,Up,Down,Down,G,G,Kick,Kick</code>).</p>
+                <div class="delta-pair">
+                  <div class="delta-item delta-normal"><strong>Normal YARG:</strong> Any bumped controller scrolls menus; no in-game QR code.</div>
+                  <div class="delta-item delta-mod"><strong>This Build:</strong> Single-host lock, secret hijack combos, clickable full-screen QR modal.</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="showcase-card">
+              <button
+                type="button"
+                class="shot-btn"
+                data-lightbox-src="assets/screenshots/yarg-setlist-dialog.webp"
+                data-lightbox-title="In-Game Setlist Viewer &amp; Highlight Queue"
+                data-lightbox-caption="Options popup adds View Setlist (N) and Go to Highlighted Song so the host can inspect phone requests and remove tracks without leaving YARG."
+                aria-label="Open full-size screenshot: In-Game Setlist Viewer and Highlight Queue"
+              >
+                <span class="shot-frame">
+                  <img
+                    src="assets/screenshots/yarg-setlist-dialog.webp"
+                    alt="YARG in-game SETLIST (3) dialog displaying Everlong requested by Alex, Mr. Brightside by Maya, and Welcome to the Jungle by Sam with Remove buttons"
+                    width="1280"
+                    height="720"
+                    loading="lazy"
+                    decoding="async"
+                  >
+                </span>
+                <span class="shot-zoom-badge" aria-hidden="true">Click to zoom</span>
+              </button>
+              <div class="showcase-body">
+                <h4>In-Game Setlist Viewer &amp; Highlight Queue</h4>
+                <p>Open <strong>More Options &rarr; View Setlist</strong> inside YARG to inspect every queued song with yellow requester tags and controller-navigable Remove buttons &mdash; plus <strong>Go to Highlighted Song</strong> for instant requests.</p>
+                <div class="delta-pair">
+                  <div class="delta-item delta-normal"><strong>Normal YARG:</strong> No live setlist dialog or requester attribution.</div>
+                  <div class="delta-item delta-mod"><strong>This Build:</strong> Live-synced queue viewer and one-tap jump to highlighted phone picks.</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="showcase-card">
+              <button
+                type="button"
+                class="shot-btn"
+                data-lightbox-src="assets/screenshots/yarg-gameplay-toast.webp"
+                data-lightbox-title="Compact Gameplay Toasts &amp; Fixed Discord Rich Presence"
+                data-lightbox-caption="Non-intrusive toast pills notify the room during gameplay when phone guests add songs or AI charts finish, paired with fixed Discord Rich Presence album art."
+                aria-label="Open full-size screenshot: Compact Gameplay Toasts and Fixed Discord Rich Presence"
+              >
+                <span class="shot-frame">
+                  <img
+                    src="assets/screenshots/yarg-gameplay-toast.webp"
+                    alt="YARG dual highway gameplay for Everlong showing compact confirmation toast pills tucked beneath the song info without obstructing notes"
+                    width="1280"
+                    height="720"
+                    loading="lazy"
+                    decoding="async"
+                  >
+                </span>
+                <span class="shot-zoom-badge" aria-hidden="true">Click to zoom</span>
+              </button>
+              <div class="showcase-body">
+                <h4>Gameplay Toasts &amp; Fixed Discord RPC</h4>
+                <p>Compact corner pills announce newly added songs (green) and finished AI charts (purple) without covering highways. Also patches YARG&rsquo;s broken Discord album art lookup via Deezer &rarr; Encore &rarr; iTunes (respecting Discord&rsquo;s 127-byte URL limit) with live difficulty/instrument status.</p>
+                <div class="delta-pair">
+                  <div class="delta-item delta-normal"><strong>Normal YARG:</strong> No phone install alerts; Discord RPC album art endpoint returns 404.</div>
+                  <div class="delta-item delta-mod"><strong>This Build:</strong> Corner toast pills + working Discord album art &amp; live player status.</div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- SUBSECTION 2: COMPANION PARTY WEB APP, PROJECTOR & SETUP -->
+        <div class="feature-group">
+          <div class="feature-group-head">
+            <h3>Companion Party Web App, Projector &amp; Setup</h3>
+            <span class="group-pill">Phone Controller &bull; TV Display &bull; Setup Wizard</span>
+          </div>
+
+          <div class="phone-showcase-grid">
+            <article class="phone-card">
+              <button
+                type="button"
+                class="shot-btn phone-shot-btn"
+                data-lightbox-src="assets/screenshots/web-phone-setlist.webp"
+                data-lightbox-title="Live Phone Setlist &amp; Highlight Queue"
+                data-lightbox-caption="Guests scan the QR code to manage the live setlist, reorder songs, trigger Highlight Queue jumps, and browse saved YARG playlists."
+                aria-label="Open full-size screenshot: Live Phone Setlist and Highlight Queue"
+              >
+                <span class="phone-frame">
+                  <img
+                    src="assets/screenshots/web-phone-setlist.webp"
+                    alt="Mobile web app Setlist view showing YARG Ready status, Highlight Queue, Live Setlist with requester names, and Saved YARG Playlists"
+                    width="720"
+                    height="1468"
+                    loading="lazy"
+                    decoding="async"
+                  >
+                </span>
+                <span class="shot-zoom-badge" aria-hidden="true">Zoom</span>
+              </button>
+              <div class="phone-body">
+                <h4>Live Setlist &amp; Library</h4>
+                <p>Reorder the live queue, save playlists, and filter YARG&rsquo;s library by instrument, genre, decade, difficulty, length, or source.</p>
+              </div>
+            </article>
+
+            <article class="phone-card">
+              <button
+                type="button"
+                class="shot-btn phone-shot-btn"
+                data-lightbox-src="assets/screenshots/web-phone-add.webp"
+                data-lightbox-title="Chorus Encore, RhythmVerse &amp; AI Queue"
+                data-lightbox-caption="Search online custom charts right from any phone with duplicate badges, automatic extraction, auto-rescan, and optional Google Colab AI charting."
+                aria-label="Open full-size screenshot: Chorus Encore, RhythmVerse and AI Queue"
+              >
+                <span class="phone-frame">
+                  <img
+                    src="assets/screenshots/web-phone-add.webp"
+                    alt="Mobile web app Add view showing Chorus Encore search results for Everlong with album art, instrument icons, and Add to YARG buttons"
+                    width="720"
+                    height="1468"
+                    loading="lazy"
+                    decoding="async"
+                  >
+                </span>
+                <span class="shot-zoom-badge" aria-hidden="true">Zoom</span>
+              </button>
+              <div class="phone-body">
+                <h4>Encore, RhythmVerse &amp; AI</h4>
+                <p>Add online charts (or upload <code>.sng</code>/<code>.zip</code>/<code>.rb3con</code>) directly into YARG with auto-rescan &mdash; or queue optional Colab AI charts.</p>
+              </div>
+            </article>
+
+            <article class="phone-card">
+              <button
+                type="button"
+                class="shot-btn phone-shot-btn"
+                data-lightbox-src="assets/screenshots/web-phone-account-prefs.webp"
+                data-lightbox-title="Live-Synced Instrument Preferences"
+                data-lightbox-caption="Per-instrument difficulty, note speed, highway length, lefty flip, modifiers, and personal calibration offset sync live to whichever device you pick up."
+                aria-label="Open full-size screenshot: Live-Synced Instrument Preferences"
+              >
+                <span class="phone-frame">
+                  <img
+                    src="assets/screenshots/web-phone-account-prefs.webp"
+                    alt="Mobile web app Instrument Preferences showing Guitar, Drums, Vocals, and Keys tabs, Difficulty picker, Note Speed stepper, Lefty Flip, and Modifiers"
+                    width="720"
+                    height="1468"
+                    loading="lazy"
+                    decoding="async"
+                  >
+                </span>
+                <span class="shot-zoom-badge" aria-hidden="true">Zoom</span>
+              </button>
+              <div class="phone-body">
+                <h4>Live-Synced Preferences</h4>
+                <p>Set difficulty, note speed, lefty flip, modifiers, and personal calibration per instrument &mdash; synced straight into YARG.</p>
+              </div>
+            </article>
+
+            <article class="phone-card">
+              <button
+                type="button"
+                class="shot-btn phone-shot-btn"
+                data-lightbox-src="assets/screenshots/web-phone-leaderboards.webp"
+                data-lightbox-title="Event Leaderboards &amp; #1 Snipes Feed"
+                data-lightbox-caption="Track scoped event nights (like Friday Night Jam), Overall rankings, #1 Snipes with FC badges, and multiplayer Band Run match cards."
+                aria-label="Open full-size screenshot: Event Leaderboards and #1 Snipes Feed"
+              >
+                <span class="phone-frame">
+                  <img
+                    src="assets/screenshots/web-phone-leaderboards.webp"
+                    alt="Mobile web app Boards Live Feed under Friday Night Jam showing an Alex #1 Snipe FC card over Maya and a two-player Band Run card"
+                    width="720"
+                    height="1468"
+                    loading="lazy"
+                    decoding="async"
+                  >
+                </span>
+                <span class="shot-zoom-badge" aria-hidden="true">Zoom</span>
+              </button>
+              <div class="phone-body">
+                <h4>Events &amp; <code>#1 Snipes</code> Feed</h4>
+                <p>Host scoped party nights with Overall leaderboards, live <code>#1 Snipe</code> alerts, Band Run cards, and optional Discord recaps.</p>
+              </div>
+            </article>
+          </div>
+
+          <div class="showcase-grid showcase-grid-companion">
+            <article class="showcase-card">
+              <button
+                type="button"
+                class="shot-btn"
+                data-lightbox-src="assets/screenshots/web-projector-display.webp"
+                data-lightbox-title="TV / Projector Room Display (/display)"
+                data-lightbox-caption="Dedicated second-screen board displaying the scannable room QR code, live YARG &amp; Colab AI worker status, current setlist, active progress bars, and recently added tracks."
+                aria-label="Open full-size screenshot: TV / Projector Room Display"
+              >
+                <span class="shot-frame">
+                  <img
+                    src="assets/screenshots/web-projector-display.webp"
+                    alt="Projector /display screen showing the large Scan to Join QR code, YARG Live and AI Busy Tesla T4 status pills, Live YARG Setlist, AI Queue at 64%, and Recently Added tracks"
+                    width="1280"
+                    height="720"
+                    loading="lazy"
+                    decoding="async"
+                  >
+                </span>
+                <span class="shot-zoom-badge" aria-hidden="true">Click to zoom</span>
+              </button>
+              <div class="showcase-body">
+                <h4>TV / Projector Display (<code>/display</code>)</h4>
+                <p>A clean lounge dashboard with a giant scannable QR code, live YARG &amp; AI worker pills, queued setlist, active download/AI progress bars, and newly added tracks.</p>
+              </div>
+            </article>
+
+            <article class="showcase-card">
+              <button
+                type="button"
+                class="shot-btn"
+                data-lightbox-src="assets/screenshots/web-setup-wizard.webp"
+                data-lightbox-title="Guided 4-Step First-Run Setup Wizard (/setup)"
+                data-lightbox-caption="First-run localhost wizard detects YARC Launcher installs, clones YARG safely, installs SHA-256-verified BepInEx + YargRoomBridge.dll, configures Cloudflare Tunnel, and offers optional Discord &amp; Colab setup."
+                aria-label="Open full-size screenshot: Guided 4-Step First-Run Setup Wizard"
+              >
+                <span class="shot-frame">
+                  <img
+                    src="assets/screenshots/web-setup-wizard.webp"
+                    alt="4-step /setup wizard showing green preflight checks for Node, Plugin DLL, cloudflared, and YARG Saves, a detected YARC Launcher install card, and clone/download/patch options"
+                    width="1280"
+                    height="960"
+                    loading="lazy"
+                    decoding="async"
+                  >
+                </span>
+                <span class="shot-zoom-badge" aria-hidden="true">Click to zoom</span>
+              </button>
+              <div class="showcase-body">
+                <h4>Guided Setup Wizard (<code>/setup</code>)</h4>
+                <p>No hand-editing config files. Detects your YARC install, clones it safely (keeping the original untouched), installs verified BepInEx + the bridge plugin, and sets up phone access in minutes.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- SUBSECTION 3: COMPARISON TABLE -->
+        <div class="feature-group">
+          <div class="feature-group-head">
+            <h3>Normal YARG vs. YARG Party Mode</h3>
+            <span class="group-pill">At a Glance</span>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="compareTableCaption" class="table-wrapper">
+            <table class="compare-table">
+              <caption id="compareTableCaption">Feature comparison between normal YARG and YARG Party Mode</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Feature</th>
+                  <th scope="col">Normal YARG</th>
+                  <th scope="col">YARG Party Mode</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Profiles &amp; Players</th>
+                  <td>Tied to each physical controller profile</td>
+                  <td>Hardware <code>Devices</code> decoupled from phone Accounts + walk-up <code>Guest</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">Menu Control</th>
+                  <td>Any connected controller can navigate</td>
+                  <td>Single-host lock with guitar/drum hijack combos &amp; Move Host prompt</td>
+                </tr>
+                <tr>
+                  <th scope="row">Setlists &amp; Playlists</th>
+                  <td>Built on the host PC only</td>
+                  <td>Phone-driven live setlist, Highlight Queue, playlists &amp; in-game <code>SETLIST</code> dialog</td>
+                </tr>
+                <tr>
+                  <th scope="row">Adding New Charts</th>
+                  <td>Download manually, unzip, rescan</td>
+                  <td>Search Encore &amp; RhythmVerse on phone, duplicate badges, auto-rescan, optional Colab AI</td>
+                </tr>
+                <tr>
+                  <th scope="row">Room QR &amp; Display</th>
+                  <td>None</td>
+                  <td>Permanent in-game QR overlay (clickable modal) + dedicated <code>/display</code> TV view</td>
+                </tr>
+                <tr>
+                  <th scope="row">Gameplay Toasts</th>
+                  <td>None for external song adds</td>
+                  <td>Compact corner toast pills for added songs &amp; completed AI charts</td>
+                </tr>
+                <tr>
+                  <th scope="row">Leaderboards &amp; Events</th>
+                  <td>Local high scores only</td>
+                  <td>Overall rankings, scoped party events, <code>#1 Snipes</code>, Band Run cards &amp; run integrity checks</td>
+                </tr>
+                <tr>
+                  <th scope="row">Discord Rich Presence</th>
+                  <td>Broken album art endpoint (404)</td>
+                  <td>Patched Deezer &rarr; Encore &rarr; iTunes art (&le;127 B limit) + live difficulty/instrument</td>
+                </tr>
+                <tr>
+                  <th scope="row">First-Run Setup</th>
+                  <td>Stock game install only</td>
+                  <td>Guided 4-step <code>/setup</code> wizard, YARC clone mode, optional tunnel &amp; Discord OAuth</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -245,6 +654,19 @@
         </section>
       </div>
     </section>
+
+    <dialog id="screenshotLightbox" class="lightbox-dialog" closedby="any" aria-labelledby="lightboxTitle">
+      <div class="lightbox-head">
+        <h1 id="lightboxTitle" class="lightbox-title">Screenshot Preview</h1>
+        <form method="dialog">
+          <button type="submit" class="lightbox-close" autofocus aria-label="Close screenshot preview">&times;</button>
+        </form>
+      </div>
+      <div class="lightbox-body">
+        <img id="lightboxImg" alt="" decoding="async">
+        <p id="lightboxCaption" class="lightbox-caption"></p>
+      </div>
+    </dialog>
   </main>
 
   <footer class="footer">
