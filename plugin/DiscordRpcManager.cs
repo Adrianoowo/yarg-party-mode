@@ -24,6 +24,9 @@ namespace YargRoomBridge
         private const string YargIconKey = "icon_stable";
         private const string YargIconText = "Yet Another Rhythm Game";
         private const int DiscordMaxFieldBytes = 128;
+        // Discord.ActivityAssets.LargeImage uses [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)],
+        // so strings longer than 127 UTF-8 bytes are silently truncated and break Discord's image proxy.
+        private const int DiscordMaxImageBytes = 127;
 
         private static readonly FieldInfo DiscordField =
             typeof(DiscordController).GetField("_discord", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -250,9 +253,10 @@ namespace YargRoomBridge
             }
             activity.State = ClampUtf8(state, DiscordMaxFieldBytes);
 
-            if (!string.IsNullOrWhiteSpace(albumUrl))
+            string validAlbumUrl = IsValidDiscordImageUrl(albumUrl) ? albumUrl : null;
+            if (validAlbumUrl != null)
             {
-                activity.Assets.LargeImage = albumUrl;
+                activity.Assets.LargeImage = validAlbumUrl;
                 activity.Assets.LargeText = ClampUtf8(
                     !string.IsNullOrWhiteSpace(songAlbum) ? songAlbum : details,
                     DiscordMaxFieldBytes);
@@ -267,7 +271,7 @@ namespace YargRoomBridge
                 activity.Assets.SmallText = string.Empty;
             }
 
-            AlbumUrlField?.SetValue(controller, albumUrl);
+            AlbumUrlField?.SetValue(controller, validAlbumUrl);
             ActivityField.SetValue(controller, activity);
             SetActivityMethod.Invoke(controller, new object[] { activity });
         }
@@ -396,21 +400,133 @@ namespace YargRoomBridge
                 return null;
             }
 
-            // 1. iTunes Search API: fast, reliable, direct image/jpeg CDN URLs for Discord proxy.
-            string itunesUrl = await TryItunesAlbumArtAsync(name, artist, album).ConfigureAwait(false);
-            if (!string.IsNullOrWhiteSpace(itunesUrl))
+            // 1. Deezer Search API: direct image/jpeg CDN URLs that are always 100 bytes
+            //    (comfortably within Discord GameSDK's 127-byte LargeImage marshaling limit).
+            try
             {
-                return itunesUrl;
+                string deezerUrl = await TryDeezerAlbumArtAsync(name, artist, album).ConfigureAwait(false);
+                if (IsValidDiscordImageUrl(deezerUrl))
+                {
+                    return deezerUrl;
+                }
+            }
+            catch (Exception ex)
+            {
+                YargRoomBridgePlugin.Log?.LogDebug($"Deezer album art lookup failed for '{artist} - {name}': {ex.Message}");
             }
 
-            // 2. Chorus Encore fallback: covers custom charts, indie tracks, and video game OSTs.
-            string enchorUrl = await TryEnchorAlbumArtAsync(name, artist, charter).ConfigureAwait(false);
-            if (!string.IsNullOrWhiteSpace(enchorUrl))
+            // 2. Chorus Encore fallback: covers custom charts, indie tracks, and video game OSTs (59-byte URLs).
+            try
             {
-                return enchorUrl;
+                string enchorUrl = await TryEnchorAlbumArtAsync(name, artist, charter).ConfigureAwait(false);
+                if (IsValidDiscordImageUrl(enchorUrl))
+                {
+                    return enchorUrl;
+                }
+            }
+            catch (Exception ex)
+            {
+                YargRoomBridgePlugin.Log?.LogDebug($"Enchor album art lookup failed for '{artist} - {name}': {ex.Message}");
+            }
+
+            // 3. iTunes Search API fallback: only usable when the artwork URL fits in 127 bytes.
+            try
+            {
+                string itunesUrl = await TryItunesAlbumArtAsync(name, artist, album).ConfigureAwait(false);
+                if (IsValidDiscordImageUrl(itunesUrl))
+                {
+                    return itunesUrl;
+                }
+            }
+            catch (Exception ex)
+            {
+                YargRoomBridgePlugin.Log?.LogDebug($"iTunes album art lookup failed for '{artist} - {name}': {ex.Message}");
             }
 
             return null;
+        }
+
+        private static async Task<string> TryDeezerAlbumArtAsync(string name, string artist, string album)
+        {
+            string cleanName = CleanSearchTerm(name);
+            string cleanArtist = CleanSearchTerm(artist);
+            string term = string.IsNullOrWhiteSpace(cleanArtist)
+                ? cleanName
+                : $"{cleanArtist} {cleanName}";
+
+            if (string.IsNullOrWhiteSpace(term))
+            {
+                return null;
+            }
+
+            string url = $"https://api.deezer.com/search?q={Uri.EscapeDataString(term)}&limit=5";
+            using var resp = await Http.GetAsync(url).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+            var root = JObject.Parse(json);
+            var results = root["data"] as JArray;
+            if (results == null || results.Count == 0)
+            {
+                return null;
+            }
+
+            string targetName = Normalize(cleanName);
+            string targetArtist = Normalize(cleanArtist);
+            string targetAlbum = Normalize(album);
+
+            string bestArt = null;
+            int bestScore = int.MinValue;
+
+            foreach (var item in results.OfType<JObject>())
+            {
+                var albumObj = item["album"] as JObject;
+                string artwork = albumObj?.Value<string>("cover_big");
+                if (string.IsNullOrWhiteSpace(artwork))
+                {
+                    artwork = albumObj?.Value<string>("cover_medium");
+                }
+                if (!IsValidDiscordImageUrl(artwork))
+                {
+                    continue;
+                }
+
+                string rName = Normalize(item.Value<string>("title"));
+                string rArtist = Normalize((item["artist"] as JObject)?.Value<string>("name"));
+                string rAlbum = Normalize(albumObj?.Value<string>("title"));
+
+                int score = 0;
+                if (!string.IsNullOrEmpty(targetName))
+                {
+                    if (rName == targetName) score += 60;
+                    else if (rName.Contains(targetName) || targetName.Contains(rName)) score += 30;
+                    else score -= 20;
+                }
+
+                if (!string.IsNullOrEmpty(targetArtist))
+                {
+                    if (rArtist == targetArtist) score += 50;
+                    else if (rArtist.Contains(targetArtist) || targetArtist.Contains(rArtist)) score += 25;
+                    else score -= 25;
+                }
+
+                if (!string.IsNullOrEmpty(targetAlbum))
+                {
+                    if (rAlbum == targetAlbum) score += 25;
+                    else if (rAlbum.Contains(targetAlbum) || targetAlbum.Contains(rAlbum)) score += 12;
+                }
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestArt = artwork;
+                }
+            }
+
+            return bestScore >= 40 ? bestArt : null;
         }
 
         private static async Task<string> TryItunesAlbumArtAsync(string name, string artist, string album)
@@ -488,8 +604,8 @@ namespace YargRoomBridge
                 }
             }
 
-            // Require at least a reasonable name/artist match so we don't show wrong covers.
-            return bestScore >= 40 ? bestArt : null;
+            // Require at least a reasonable name/artist match and ensure the URL fits in 127 bytes.
+            return bestScore >= 40 && IsValidDiscordImageUrl(bestArt) ? bestArt : null;
         }
 
         private static async Task<string> TryEnchorAlbumArtAsync(string name, string artist, string charter)
@@ -575,9 +691,29 @@ namespace YargRoomBridge
                 }
             }
 
-            return !string.IsNullOrWhiteSpace(bestMd5)
-                ? $"https://files.enchor.us/{bestMd5}.jpg"
-                : null;
+            if (bestScore < 40 || string.IsNullOrWhiteSpace(bestMd5))
+            {
+                return null;
+            }
+
+            string resultUrl = $"https://files.enchor.us/{bestMd5}.jpg";
+            return IsValidDiscordImageUrl(resultUrl) ? resultUrl : null;
+        }
+
+        private static bool IsValidDiscordImageUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                return false;
+            }
+
+            if (Encoding.UTF8.GetByteCount(url) > DiscordMaxImageBytes)
+            {
+                return false;
+            }
+
+            return Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+                   (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
         }
 
         private static string BuildSongKey(string artist, string name, string album)
