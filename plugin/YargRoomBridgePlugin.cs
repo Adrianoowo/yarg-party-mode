@@ -6,7 +6,7 @@ using YARG.Integration;
 
 namespace YargRoomBridge
 {
-    [BepInPlugin("com.yargroom.bridge", "YARG Room Bridge", "1.0.0")]
+    [BepInPlugin("com.yargroom.bridge", "YARG Room Bridge", "1.1.0")]
     public sealed class YargRoomBridgePlugin : BaseUnityPlugin
     {
         public static ManualLogSource Log { get; private set; }
@@ -35,6 +35,7 @@ namespace YargRoomBridge
             {
                 PartySettingsManager.Initialize(Config);
                 HostControlManager.Initialize(Config);
+                DemoModeManager.Initialize(Config);
             }
             catch (Exception ex)
             {
@@ -74,11 +75,13 @@ namespace YargRoomBridge
                     HostControlManager.InitializeRuntime();
                     PartyAccountManager.InitializeRuntime();
                     PartyOverlayManager.InitializeRuntime();
+                    DemoModeManager.InitializeRuntime();
 
                     _harmony = new Harmony("com.yargroom.bridge.party");
                     _harmony.PatchAll(typeof(HostControlPatches));
                     _harmony.PatchAll(typeof(PartyAccountPatches));
                     _harmony.PatchAll(typeof(DeviceMenuPatches));
+                    _harmony.PatchAll(typeof(DemoModePatches));
 
                     HostControlManager.RefreshActivePlayersHud();
                     DeviceMenuManager.RefreshAllUiForModeToggle();
@@ -99,6 +102,7 @@ namespace YargRoomBridge
                 HostControlManager.TickMainThread();
                 PartyOverlayManager.TickMainThread();
                 SetlistViewerManager.TickMainThread();
+                DemoModeManager.TickMainThread();
             }
         }
 
@@ -109,6 +113,7 @@ namespace YargRoomBridge
             PartyOverlayManager.Shutdown();
             SetlistViewerManager.Shutdown();
             PartyAccountManager.Shutdown();
+            DemoModeManager.Shutdown();
             HostControlManager.Shutdown();
             PartySettingsManager.Shutdown();
             _harmony?.UnpatchSelf();

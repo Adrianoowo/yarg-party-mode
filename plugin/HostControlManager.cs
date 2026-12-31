@@ -294,6 +294,11 @@ namespace YargRoomBridge
 
         private static void OnDrumGameplayInput(YargPlayer player, ref GameInput input)
         {
+            if (DemoModeManager.IsActive)
+            {
+                return;
+            }
+
             if (!IsEnabled || !input.Button || player?.Profile == null || player.Profile.IsBot)
             {
                 return;
@@ -620,6 +625,11 @@ namespace YargRoomBridge
 
         private static bool CanHijackNow(Navigator nav)
         {
+            if (DemoModeManager.IsActive)
+            {
+                return false;
+            }
+
             if (nav != null && nav.DisableMenuInputs)
             {
                 return false;

@@ -145,6 +145,7 @@ namespace YargRoomBridge
 
             if (method == "POST" && path == "/api/setlist/add")
             {
+                DemoModeManager.RecordActivity();
                 string hashStr = GetString(body, "hash");
                 string requestedBy = GetString(body, "requestedBy");
                 string ownerKey = GetString(body, "ownerKey");
@@ -153,12 +154,14 @@ namespace YargRoomBridge
 
             if (method == "POST" && path == "/api/setlist/remove")
             {
+                DemoModeManager.RecordActivity();
                 string hashStr = GetString(body, "hash");
                 return await MainThreadDispatcher.InvokeAsync(() => RemoveFromSetlist(hashStr)).ConfigureAwait(false);
             }
 
             if (method == "POST" && path == "/api/setlist/move")
             {
+                DemoModeManager.RecordActivity();
                 string hashStr = GetString(body, "hash");
                 string dir = GetString(body, "direction");
                 return await MainThreadDispatcher.InvokeAsync(() => MoveInSetlist(hashStr, dir)).ConfigureAwait(false);
@@ -166,17 +169,20 @@ namespace YargRoomBridge
 
             if (method == "POST" && path == "/api/setlist/clear")
             {
+                DemoModeManager.RecordActivity();
                 return await MainThreadDispatcher.InvokeAsync(ClearSetlist).ConfigureAwait(false);
             }
 
             if (method == "POST" && path == "/api/setlist/start")
             {
+                DemoModeManager.RecordActivity();
                 string playlistId = GetString(body, "playlistId");
                 return await MainThreadDispatcher.InvokeAsync(() => StartSetlist(playlistId)).ConfigureAwait(false);
             }
 
             if (method == "POST" && path == "/api/select")
             {
+                DemoModeManager.RecordActivity();
                 string hashStr = GetString(body, "hash");
                 string mode = GetString(body, "mode");
                 if (string.IsNullOrEmpty(mode)) mode = "highlight";
@@ -185,6 +191,7 @@ namespace YargRoomBridge
 
             if (method == "POST" && path == "/api/highlight/enqueue")
             {
+                DemoModeManager.RecordActivity();
                 string hashStr = GetString(body, "hash");
                 string requestedBy = GetString(body, "requestedBy");
                 string ownerKey = GetString(body, "ownerKey");
@@ -193,17 +200,20 @@ namespace YargRoomBridge
 
             if (method == "POST" && path == "/api/highlight/remove")
             {
+                DemoModeManager.RecordActivity();
                 string hashStr = GetString(body, "hash");
                 return await MainThreadDispatcher.InvokeAsync(() => RemoveHighlight(hashStr)).ConfigureAwait(false);
             }
 
             if (method == "POST" && path == "/api/highlight/next")
             {
+                DemoModeManager.RecordActivity();
                 return await MainThreadDispatcher.InvokeAsync(PopAndHighlightNext).ConfigureAwait(false);
             }
 
             if (method == "POST" && path == "/api/highlight/clear")
             {
+                DemoModeManager.RecordActivity();
                 return await MainThreadDispatcher.InvokeAsync(ClearHighlightQueue).ConfigureAwait(false);
             }
 
@@ -214,6 +224,7 @@ namespace YargRoomBridge
 
             if (method == "POST" && path == "/api/playlists/create")
             {
+                DemoModeManager.RecordActivity();
                 string name = GetString(body, "name");
                 bool fromSetlist = body.Value<bool?>("fromSetlist") ?? false;
                 return await MainThreadDispatcher.InvokeAsync(() => CreatePlaylist(name, fromSetlist)).ConfigureAwait(false);
@@ -221,6 +232,7 @@ namespace YargRoomBridge
 
             if (method == "POST" && path == "/api/playlists/add")
             {
+                DemoModeManager.RecordActivity();
                 string playlistId = GetString(body, "playlistId");
                 string hashStr = GetString(body, "hash");
                 return await MainThreadDispatcher.InvokeAsync(() => AddSongToPlaylist(playlistId, hashStr)).ConfigureAwait(false);
@@ -228,6 +240,7 @@ namespace YargRoomBridge
 
             if (method == "POST" && path == "/api/playlists/remove")
             {
+                DemoModeManager.RecordActivity();
                 string playlistId = GetString(body, "playlistId");
                 string hashStr = GetString(body, "hash");
                 return await MainThreadDispatcher.InvokeAsync(() => RemoveSongFromPlaylist(playlistId, hashStr)).ConfigureAwait(false);
@@ -235,12 +248,14 @@ namespace YargRoomBridge
 
             if (method == "POST" && path == "/api/playlists/delete")
             {
+                DemoModeManager.RecordActivity();
                 string playlistId = GetString(body, "playlistId");
                 return await MainThreadDispatcher.InvokeAsync(() => DeletePlaylist(playlistId)).ConfigureAwait(false);
             }
 
             if (method == "POST" && path == "/api/playlists/load-to-setlist")
             {
+                DemoModeManager.RecordActivity();
                 string playlistId = GetString(body, "playlistId");
                 bool replace = body.Value<bool?>("replace") ?? true;
                 bool start = body.Value<bool?>("start") ?? false;
@@ -258,6 +273,7 @@ namespace YargRoomBridge
 
             if (method == "POST" && path == "/api/rescan")
             {
+                DemoModeManager.RecordActivity();
                 bool quick = body?.Value<bool?>("quick") ?? false;
                 return await MainThreadDispatcher.InvokeAsync(() => TriggerRescan(quick)).ConfigureAwait(false);
             }
@@ -637,6 +653,7 @@ namespace YargRoomBridge
                 version = GlobalVariables.Instance != null ? GlobalVariables.Instance.CurrentVersion : "v0.15",
                 scene = scene.ToString(),
                 topMenu = scene == SceneIndex.Menu ? GetTopMenu().ToString() : "None",
+                demoMode = DemoModeManager.ModeName,
                 paused = _lastGameState.Paused,
                 loading = IsLoadingActive(),
                 rescanning = _isRescanning,

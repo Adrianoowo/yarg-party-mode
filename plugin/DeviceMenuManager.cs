@@ -31,6 +31,7 @@ namespace YargRoomBridge
         private static readonly HashSet<string> DynamicLocalizedKeys = new HashSet<string>(StringComparer.Ordinal)
         {
             "Menu.Main.Options.Profiles",
+            "Menu.Main.Options.Credits",
             "Menu.ProfileList.Name",
             "Menu.ProfileList.ActiveProfiles",
             "Menu.ProfileList.Players",

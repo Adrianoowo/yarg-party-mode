@@ -30,6 +30,7 @@ Mobile-friendly party mode server, live setlist & song adder, **BepInEx bridge p
 - **Chorus Encore & RhythmVerse Search:** Checks local charts for duplicates, downloads & extracts into `<CHARTS_DIR>\Downloaded\`, and auto-rescans YARG when in the Menu.
 - **Party Accounts & Leaderboards:** Scores, FCs, #1 snipes, head-to-head match cards, and preferences follow players across instruments.
 - **Host Controls & In-Game Overlays:** Single-host menu lock (with guitar/drum hijack combos), permanent configurable QR overlay, and compact gameplay confirmation toasts.
+- **Demo Mode:** After 5 minutes of inactivity, smoothly fades to black and plays random songs with bots on all active instruments (any button press or mouse movement wakes back to the Main Menu). Also launchable manually from the Main Menu (**Demo**, replacing **Credits**), where only the Host Back button or Esc exits. Skips results screens to loop continuously.
 - **Discord Integration & RPC Fix:** Optional OAuth login, webhook #1 snipe alerts & event recaps, remote `/host` whitelist, and fixed Rich Presence album art lookup inside YARG.
 - **Optional Google Colab AI Chart Worker:** Upload `colab/yarg_room_worker.ipynb` to Colab (T4 GPU), run Step 1 and Step 5 with your `server_url` and `worker_token` from `/host` or `/setup`. Each song runs in an isolated subprocess so RAM/VRAM never leak.
 

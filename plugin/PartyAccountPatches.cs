@@ -635,6 +635,7 @@ namespace YargRoomBridge
         [HarmonyPrefix]
         private static void PlayerContainer_SaveProfiles_Prefix()
         {
+            DemoModeManager.RestorePlayersForSave();
             PartyAccountManager.RestoreBaselinesForSave();
         }
 
@@ -643,6 +644,7 @@ namespace YargRoomBridge
         private static void PlayerContainer_SaveProfiles_Postfix()
         {
             PartyAccountManager.ReapplyOverlaysAfterSave();
+            DemoModeManager.ReapplyDemoStateAfterSave();
         }
 
         [HarmonyPatch(typeof(ScoreContainer), nameof(ScoreContainer.RecordScore))]

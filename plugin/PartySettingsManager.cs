@@ -184,6 +184,9 @@ namespace YargRoomBridge
                 partyTab.Add(new FieldMetadata(PartyInGameToastsField, hasDescription: true, isAdvanced: false));
                 partyTab.Add(new FieldMetadata(PartyToastPositionField, hasDescription: true, isAdvanced: false));
 
+                partyTab.Add(new HeaderMetadata("PartyDemoMode", isAdvanced: false));
+                partyTab.Add(new FieldMetadata(DemoModeManager.AutoStartSettingFieldName, hasDescription: true, isAdvanced: false));
+
                 var displayed = SettingsManager.DisplayedSettingsTabs;
                 int insertIdx = displayed.FindIndex(t => t.Name == "General");
                 insertIdx = insertIdx >= 0 ? insertIdx + 1 : displayed.Count;
@@ -228,6 +231,9 @@ namespace YargRoomBridge
                 case PartyToastPositionField:
                     setting = ToastPositionSetting;
                     return setting != null;
+                case DemoModeManager.AutoStartSettingFieldName:
+                    setting = DemoModeManager.AutoStartSetting;
+                    return setting != null;
                 default:
                     setting = null;
                     return false;
@@ -252,6 +258,15 @@ namespace YargRoomBridge
                     return true;
                 case "Settings.Header.PartyNotifications":
                     value = "In-Game Notifications";
+                    return true;
+                case "Settings.Header.PartyDemoMode":
+                    value = "Demo Mode";
+                    return true;
+                case "Settings.Setting.PartyDemoModeAutoStart.Name":
+                    value = "Auto Demo Mode (5 Min Idle)";
+                    return true;
+                case "Settings.Setting.PartyDemoModeAutoStart.Description":
+                    value = "After 5 minutes of inactivity, smoothly fades into a random song played by bots on all active instruments. Any button press or mouse movement wakes back to the Main Menu. Manual Demo Mode from the Main Menu exits only via Host Back or Esc.";
                     return true;
 
                 case "Settings.Setting.SingleHostMenuControl.Name":
@@ -344,6 +359,10 @@ namespace YargRoomBridge
                     return true;
                 case "Menu.Devices.MakeHost":
                     value = "Make Host";
+                    return true;
+
+                case "Menu.Main.Options.Credits":
+                    value = "Demo";
                     return true;
 
                 case "Menu.Main.Options.Profiles":
