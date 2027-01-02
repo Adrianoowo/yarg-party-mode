@@ -3,9 +3,12 @@ using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using TMPro;
+using UnityEngine;
 using UnityEngine.Events;
 using YARG.Core.Game;
 using YARG.Core.Input;
+using YARG.Gameplay;
+using YARG.Gameplay.Player;
 using YARG.Localization;
 using YARG.Menu.Common;
 using YARG.Menu.MusicLibrary;
@@ -28,6 +31,16 @@ namespace YargRoomBridge
             typeof(ActivePlayerListItem).GetField("_playerNameText", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly MethodInfo PopupInstantiateItemMethod =
             typeof(PopupMenu).GetMethod("InstantiateItem", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static readonly MethodInfo CloseAllPlayerMenusMethod =
+            typeof(GameManager).GetMethod("CloseAllPlayerMenus", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo CanOpenPlayerMenuProp =
+            typeof(TrackPlayer).GetProperty("CanOpenPlayerMenu", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        // In-game pause / player menu coordination state
+        private static bool _isOpeningAllPlayerMenus;
+        private static bool _allowCloseAllPlayerMenus;
+        private static float _nonHostPauseInputUnlockTime;
         private static readonly FieldInfo PopupContainerField =
             typeof(PopupMenu).GetField("_container", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo PopupNavGroupField =
@@ -342,6 +355,197 @@ namespace YargRoomBridge
             {
                 HostControlManager.SetHost(player, explicitInSession: true, announceToast: false);
             }
+        }
+
+        // ================= In-game pause & synchronized player menu =================
+
+        private static bool IsNonHostInGameplay(YargPlayer player)
+        {
+            if (!HostControlManager.IsEnabled || player?.Profile == null || player.Profile.IsBot)
+            {
+                return false;
+            }
+            return !HostControlManager.IsCurrentHost(player);
+        }
+
+        [HarmonyPatch(typeof(TrackPlayer), "OnStartTapped")]
+        [HarmonyPrefix]
+        private static bool TrackPlayer_OnStartTapped_Prefix(TrackPlayer __instance)
+        {
+            if (__instance?.Player == null)
+            {
+                return true;
+            }
+            return !IsNonHostInGameplay(__instance.Player);
+        }
+
+        [HarmonyPatch(typeof(TrackPlayer), "OnStartHeld")]
+        [HarmonyPrefix]
+        private static bool TrackPlayer_OnStartHeld_Prefix(TrackPlayer __instance)
+        {
+            if (__instance?.Player == null)
+            {
+                return true;
+            }
+            return !IsNonHostInGameplay(__instance.Player);
+        }
+
+        [HarmonyPatch(typeof(GameManager), "PauseCore")]
+        [HarmonyPostfix]
+        private static void GameManager_PauseCore_Postfix()
+        {
+            if (!HostControlManager.IsEnabled)
+            {
+                return;
+            }
+            _nonHostPauseInputUnlockTime = Time.unscaledTime + 1.0f;
+        }
+
+        [HarmonyPatch(typeof(GameManager), "CloseAllPlayerMenus")]
+        [HarmonyPrefix]
+        private static void GameManager_CloseAllPlayerMenus_Prefix(out bool __state)
+        {
+            __state = _allowCloseAllPlayerMenus;
+            _allowCloseAllPlayerMenus = true;
+        }
+
+        [HarmonyPatch(typeof(GameManager), "CloseAllPlayerMenus")]
+        [HarmonyPostfix]
+        private static void GameManager_CloseAllPlayerMenus_Postfix(bool __state)
+        {
+            _allowCloseAllPlayerMenus = __state;
+        }
+
+        [HarmonyPatch(typeof(GameManager), "ResumeCore")]
+        [HarmonyPrefix]
+        private static void GameManager_ResumeCore_Prefix(out bool __state)
+        {
+            __state = _allowCloseAllPlayerMenus;
+            _allowCloseAllPlayerMenus = true;
+            _nonHostPauseInputUnlockTime = 0f;
+        }
+
+        [HarmonyPatch(typeof(GameManager), "ResumeCore")]
+        [HarmonyPostfix]
+        private static void GameManager_ResumeCore_Postfix(bool __state)
+        {
+            _allowCloseAllPlayerMenus = __state;
+        }
+
+        [HarmonyPatch(typeof(TrackPlayer), "OpenPlayerMenu")]
+        [HarmonyPostfix]
+        private static void TrackPlayer_OpenPlayerMenu_Postfix(TrackPlayer __instance)
+        {
+            if (!HostControlManager.IsEnabled || _isOpeningAllPlayerMenus || __instance?.Player == null)
+            {
+                return;
+            }
+
+            if (!HostControlManager.IsCurrentHost(__instance.Player))
+            {
+                return;
+            }
+
+            _nonHostPauseInputUnlockTime = Time.unscaledTime + 1.0f;
+
+            var gm = UnityEngine.Object.FindFirstObjectByType<GameManager>();
+            if (gm?.Players == null)
+            {
+                return;
+            }
+
+            _isOpeningAllPlayerMenus = true;
+            try
+            {
+                foreach (var bp in gm.Players)
+                {
+                    if (bp is not TrackPlayer other || ReferenceEquals(other, __instance))
+                    {
+                        continue;
+                    }
+                    if (other.Player?.Profile == null || other.Player.Profile.IsBot)
+                    {
+                        continue;
+                    }
+                    bool canOpen = CanOpenPlayerMenuProp == null || (bool)CanOpenPlayerMenuProp.GetValue(other);
+                    if (!other.IsPlayerMenuOpen && canOpen)
+                    {
+                        other.OpenPlayerMenu();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                YargRoomBridgePlugin.Log?.LogWarning($"Failed to open synchronized player menus: {ex.Message}");
+            }
+            finally
+            {
+                _isOpeningAllPlayerMenus = false;
+            }
+        }
+
+        [HarmonyPatch(typeof(TrackPlayer), "ClosePlayerMenu")]
+        [HarmonyPrefix]
+        private static bool TrackPlayer_ClosePlayerMenu_Prefix(TrackPlayer __instance)
+        {
+            if (!HostControlManager.IsEnabled || _allowCloseAllPlayerMenus || __instance?.Player == null)
+            {
+                return true;
+            }
+
+            // Only the Host can dismiss the synchronized in-game player menus
+            if (!HostControlManager.IsCurrentHost(__instance.Player))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        [HarmonyPatch(typeof(TrackPlayer), "ClosePlayerMenu")]
+        [HarmonyPostfix]
+        private static void TrackPlayer_ClosePlayerMenu_Postfix(TrackPlayer __instance)
+        {
+            if (!HostControlManager.IsEnabled || _allowCloseAllPlayerMenus || __instance?.Player == null)
+            {
+                return;
+            }
+
+            if (!HostControlManager.IsCurrentHost(__instance.Player))
+            {
+                return;
+            }
+
+            var gm = UnityEngine.Object.FindFirstObjectByType<GameManager>();
+            if (gm != null)
+            {
+                _allowCloseAllPlayerMenus = true;
+                try
+                {
+                    CloseAllPlayerMenusMethod?.Invoke(gm, null);
+                }
+                finally
+                {
+                    _allowCloseAllPlayerMenus = false;
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(TrackPlayer), "OnMenuInput")]
+        [HarmonyPrefix]
+        private static bool TrackPlayer_OnMenuInput_Prefix(TrackPlayer __instance)
+        {
+            if (!HostControlManager.IsEnabled || __instance?.Player == null)
+            {
+                return true;
+            }
+
+            if (IsNonHostInGameplay(__instance.Player) && Time.unscaledTime < _nonHostPauseInputUnlockTime)
+            {
+                return false;
+            }
+
+            return true;
         }
     }
 }

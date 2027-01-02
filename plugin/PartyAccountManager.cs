@@ -146,6 +146,8 @@ namespace YargRoomBridge
         private static readonly Dictionary<Guid, SlotBaseline> _baselines = new Dictionary<Guid, SlotBaseline>();
         private static readonly Dictionary<Guid, Guid?> _slotAssignments = new Dictionary<Guid, Guid?>();
         private static readonly Dictionary<Guid, bool> _guestLeftyFlip = new Dictionary<Guid, bool>();
+        private static readonly Dictionary<Guid, PartyInstrumentPrefs> _guestSessionOverrides = new Dictionary<Guid, PartyInstrumentPrefs>();
+        private static readonly Dictionary<Guid, long> _recentLocalPrefsSyncUtc = new Dictionary<Guid, long>();
 
         private static bool _eventsSubscribed;
         private static bool _refreshInFlight;
@@ -189,6 +191,8 @@ namespace YargRoomBridge
             _baselines.Clear();
             _slotAssignments.Clear();
             _guestLeftyFlip.Clear();
+            _guestSessionOverrides.Clear();
+            _recentLocalPrefsSyncUtc.Clear();
         }
 
         public static void TriggerBackgroundRefresh()
@@ -387,7 +391,15 @@ namespace YargRoomBridge
                     }
                     else
                     {
-                        if (!string.Equals(prev.PrefsSignature, acct.PrefsSignature, StringComparison.Ordinal))
+                        long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                        bool hasRecentLocalEdit = _recentLocalPrefsSyncUtc.TryGetValue(id, out var lastLocalMs) && (nowMs - lastLocalMs) < 3000;
+                        if (hasRecentLocalEdit)
+                        {
+                            // Preserve the in-game Overshell edit while the server round-trip completes
+                            acct.Prefs = prev.Prefs;
+                            acct.PrefsSignature = prev.PrefsSignature;
+                        }
+                        else if (!string.Equals(prev.PrefsSignature, acct.PrefsSignature, StringComparison.Ordinal))
                         {
                             changedPrefAccountIds.Add(id);
                         }
@@ -829,6 +841,10 @@ namespace YargRoomBridge
             if (slot?.Profile == null) return;
             _guestLeftyFlip[slot.Profile.Id] = enabled;
             slot.Profile.LeftyFlip = enabled;
+            if (_guestSessionOverrides.TryGetValue(slot.Profile.Id, out var ov))
+            {
+                ov.LeftyFlip = enabled;
+            }
         }
 
         public static void ToggleGuestLeftyFlip(YargPlayer slot)
@@ -869,6 +885,13 @@ namespace YargRoomBridge
         public static void ApplyGuestDefaultsToSlot(YargPlayer slot)
         {
             if (slot?.Profile == null || slot.Profile.IsBot) return;
+            _guestSessionOverrides.Remove(slot.Profile.Id);
+            ApplyGuestDefaultsToSlotInternal(slot, applySessionOverrides: false);
+        }
+
+        private static void ApplyGuestDefaultsToSlotInternal(YargPlayer slot, bool applySessionOverrides)
+        {
+            if (slot?.Profile == null || slot.Profile.IsBot) return;
             EnsureSlotInitialized(slot);
             var p = slot.Profile;
             var baseline = _baselines[p.Id];
@@ -903,6 +926,11 @@ namespace YargRoomBridge
             {
                 p.PreferredInstrument = baseline.PreferredInstrument;
             }
+
+            if (applySessionOverrides && _guestSessionOverrides.TryGetValue(p.Id, out var ov) && ov != null)
+            {
+                ApplyPrefsObjectToProfile(p, baseline, ov);
+            }
         }
 
         public static void ApplyAccountPrefsToSlot(YargPlayer slot, PartyAccount account)
@@ -925,6 +953,11 @@ namespace YargRoomBridge
                 }
             }
 
+            ApplyPrefsObjectToProfile(p, baseline, prefs);
+        }
+
+        private static void ApplyPrefsObjectToProfile(YargProfile p, SlotBaseline baseline, PartyInstrumentPrefs prefs)
+        {
             p.NoteSpeed = Mathf.Clamp(prefs.NoteSpeed, ProfileSettingsCatalog.NOTE_SPEED_MIN, ProfileSettingsCatalog.NOTE_SPEED_MAX);
             p.HighwayLength = Mathf.Clamp(prefs.HighwayLength, ProfileSettingsCatalog.HIGHWAY_LENGTH_MIN, ProfileSettingsCatalog.HIGHWAY_LENGTH_MAX);
             p.LeftyFlip = prefs.LeftyFlip;
@@ -1023,6 +1056,164 @@ namespace YargRoomBridge
             }
         }
 
+        private static PartyInstrumentPrefs CapturePrefsFromSlot(YargPlayer slot, PartyInstrumentPrefs fallback)
+        {
+            var p = slot.Profile;
+            var baseline = _baselines.TryGetValue(p.Id, out var b) ? b : null;
+
+            string preferredInst = fallback?.PreferredInstrument ?? "";
+            if (p.GameMode == GameMode.Vocals || p.GameMode == GameMode.PartyVocals)
+            {
+                preferredInst = p.PartyVocalsChartPreference == PartyVocalsChartPreference.Harmony ? "Harmony" : "Vocals";
+            }
+            else
+            {
+                preferredInst = p.CurrentInstrument.ToString();
+            }
+
+            var mods = new List<string>();
+            foreach (Modifier m in Enum.GetValues(typeof(Modifier)))
+            {
+                if (m == Modifier.None) continue;
+                if ((p.CurrentModifiers & m) == m)
+                {
+                    mods.Add(m.ToString());
+                }
+            }
+            mods.Sort(StringComparer.Ordinal);
+
+            long baseCal = baseline != null ? baseline.InputCalibrationMilliseconds : 0;
+            long deltaCal = Math.Max(-200L, Math.Min(200L, p.InputCalibrationMilliseconds - baseCal));
+
+            string spAct = p.StarPowerActivationType.ToString();
+            if (spAct == "Freestyle" || spAct == "RightmostLane")
+            {
+                spAct = "RightmostNote";
+            }
+
+            return new PartyInstrumentPrefs
+            {
+                PreferredInstrument = preferredInst,
+                Difficulty = (p.DifficultyFallback == Difficulty.ExpertPlus ? Difficulty.Expert : p.DifficultyFallback).ToString(),
+                NoteSpeed = (float)Math.Round(Mathf.Clamp(p.NoteSpeed, 1.0f, 15.0f), 2),
+                HighwayLength = (float)Math.Round(Mathf.Clamp(p.HighwayLength, 0.5f, 2.0f), 2),
+                LeftyFlip = p.LeftyFlip,
+                Modifiers = mods,
+                StarPowerActivation = spAct,
+                OpenLaneDisplay = p.OpenLaneDisplayType.ToString(),
+                RangeEnabled = p.RangeEnabled,
+                ProKeysChordNames = p.ProKeysChordNames,
+                UseCymbalModels = p.UseCymbalModels,
+#pragma warning disable CS0618
+                SplitProTomsAndCymbals = p.SplitProTomsAndCymbals,
+                SwapSnareAndHiHat = p.SwapSnareAndHiHat,
+                SwapCrashAndRide = p.SwapCrashAndRide,
+#pragma warning restore CS0618
+                InputCalibrationMs = deltaCal
+            };
+        }
+
+        private static bool PrefsEqual(PartyInstrumentPrefs a, PartyInstrumentPrefs b)
+        {
+            if (a == null || b == null) return false;
+            if (!string.Equals(a.PreferredInstrument ?? "", b.PreferredInstrument ?? "", StringComparison.OrdinalIgnoreCase)) return false;
+            if (!string.Equals(a.Difficulty ?? "", b.Difficulty ?? "", StringComparison.OrdinalIgnoreCase)) return false;
+            if (Math.Abs(a.NoteSpeed - b.NoteSpeed) > 0.005f) return false;
+            if (Math.Abs(a.HighwayLength - b.HighwayLength) > 0.005f) return false;
+            if (a.LeftyFlip != b.LeftyFlip) return false;
+            if (!string.Equals(a.StarPowerActivation ?? "", b.StarPowerActivation ?? "", StringComparison.OrdinalIgnoreCase)) return false;
+            if (!string.Equals(a.OpenLaneDisplay ?? "", b.OpenLaneDisplay ?? "", StringComparison.OrdinalIgnoreCase)) return false;
+            if (a.RangeEnabled != b.RangeEnabled) return false;
+            if (a.ProKeysChordNames != b.ProKeysChordNames) return false;
+            if (a.UseCymbalModels != b.UseCymbalModels) return false;
+            if (a.SplitProTomsAndCymbals != b.SplitProTomsAndCymbals) return false;
+            if (a.SwapSnareAndHiHat != b.SwapSnareAndHiHat) return false;
+            if (a.SwapCrashAndRide != b.SwapCrashAndRide) return false;
+            if (a.InputCalibrationMs != b.InputCalibrationMs) return false;
+
+            var am = a.Modifiers != null ? a.Modifiers.OrderBy(x => x, StringComparer.Ordinal).ToList() : new List<string>();
+            var bm = b.Modifiers != null ? b.Modifiers.OrderBy(x => x, StringComparer.Ordinal).ToList() : new List<string>();
+            return am.SequenceEqual(bm, StringComparer.OrdinalIgnoreCase);
+        }
+
+        public static void SyncSlotPrefsToServerIfChanged(YargPlayer slot)
+        {
+            if (!PartySettingsManager.AccountsModeEnabled || slot?.Profile == null || slot.Profile.IsBot) return;
+            EnsureSlotInitialized(slot);
+
+            var acct = GetAssignedAccount(slot);
+            if (acct == null)
+            {
+                // Guest: persist in-game Overshell tweaks for this session
+                _guestLeftyFlip[slot.Profile.Id] = slot.Profile.LeftyFlip;
+                var prevGuest = _guestSessionOverrides.TryGetValue(slot.Profile.Id, out var g) ? g : null;
+                _guestSessionOverrides[slot.Profile.Id] = CapturePrefsFromSlot(slot, prevGuest);
+                return;
+            }
+
+            string family = GameModeToFamily(slot.Profile.GameMode);
+            acct.Prefs.TryGetValue(family, out var existing);
+            var captured = CapturePrefsFromSlot(slot, existing);
+            if (existing != null && PrefsEqual(existing, captured))
+            {
+                return;
+            }
+
+            acct.Prefs[family] = captured;
+            _recentLocalPrefsSyncUtc[acct.Id] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            _ = PushAccountPrefsToServerAsync(acct.Id, family, captured);
+        }
+
+        public static void CaptureAndSyncActiveSlotsBeforeSave()
+        {
+            if (!PartySettingsManager.AccountsModeEnabled) return;
+            foreach (var player in PlayerContainer.Players)
+            {
+                if (player?.Profile == null || player.Profile.IsBot) continue;
+                SyncSlotPrefsToServerIfChanged(player);
+            }
+        }
+
+        private static async Task PushAccountPrefsToServerAsync(Guid accountId, string family, PartyInstrumentPrefs prefs)
+        {
+            try
+            {
+                var payload = new JObject
+                {
+                    ["accountId"] = accountId.ToString(),
+                    ["family"] = family,
+                    ["prefs"] = new JObject
+                    {
+                        ["preferredInstrument"] = prefs.PreferredInstrument ?? "",
+                        ["difficulty"] = prefs.Difficulty ?? "Medium",
+                        ["noteSpeed"] = prefs.NoteSpeed,
+                        ["highwayLength"] = prefs.HighwayLength,
+                        ["leftyFlip"] = prefs.LeftyFlip,
+                        ["modifiers"] = new JArray(prefs.Modifiers ?? new List<string>()),
+                        ["starPowerActivation"] = prefs.StarPowerActivation ?? "RightmostNote",
+                        ["openLaneDisplay"] = prefs.OpenLaneDisplay ?? "IfChartContainsOpens",
+                        ["rangeEnabled"] = prefs.RangeEnabled,
+                        ["proKeysChordNames"] = prefs.ProKeysChordNames,
+                        ["useCymbalModels"] = prefs.UseCymbalModels,
+                        ["splitProTomsAndCymbals"] = prefs.SplitProTomsAndCymbals,
+                        ["swapSnareAndHiHat"] = prefs.SwapSnareAndHiHat,
+                        ["swapCrashAndRide"] = prefs.SwapCrashAndRide,
+                        ["inputCalibrationMs"] = prefs.InputCalibrationMs
+                    }
+                };
+                var content = new StringContent(payload.ToString(Formatting.None), Encoding.UTF8, "application/json");
+                var resp = await Http.PostAsync($"{PartySettingsManager.ServerBaseUrl}/api/accounts/prefs/sync", content).ConfigureAwait(false);
+                if (!resp.IsSuccessStatusCode)
+                {
+                    YargRoomBridgePlugin.Log?.LogWarning($"Failed to sync Overshell prefs for {accountId} ({family}): HTTP {(int)resp.StatusCode}");
+                }
+            }
+            catch (Exception ex)
+            {
+                YargRoomBridgePlugin.Log?.LogDebug($"Overshell prefs sync failed: {ex.Message}");
+            }
+        }
+
         public static void RestoreBaselinesForSave()
         {
             RestoreAllBaselines();
@@ -1036,7 +1227,7 @@ namespace YargRoomBridge
                 if (player?.Profile == null || player.Profile.IsBot) continue;
                 var acct = GetAssignedAccount(player);
                 if (acct != null) ApplyAccountPrefsToSlot(player, acct);
-                else ApplyGuestDefaultsToSlot(player);
+                else ApplyGuestDefaultsToSlotInternal(player, applySessionOverrides: true);
             }
         }
 
@@ -1087,6 +1278,7 @@ namespace YargRoomBridge
             _slotAssignments.Remove(id);
             _baselines.Remove(id);
             _guestLeftyFlip.Remove(id);
+            _guestSessionOverrides.Remove(id);
         }
 
         public static void HandleRecordScore(GameRecord gameRecord, List<PlayerScoreRecord> playerEntries)

@@ -6,7 +6,7 @@ using YARG.Integration;
 
 namespace YargRoomBridge
 {
-    [BepInPlugin("com.yargroom.bridge", "YARG Room Bridge", "2.0.0")]
+    [BepInPlugin("com.yargroom.bridge", "YARG Room Bridge", "2.0.1")]
     public sealed class YargRoomBridgePlugin : BaseUnityPlugin
     {
         public static ManualLogSource Log { get; private set; }

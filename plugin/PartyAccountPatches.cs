@@ -122,6 +122,8 @@ namespace YargRoomBridge
             ShownRowType?.GetField("<IsDefault>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly PropertyInfo ShownRowKeyProp =
             ShownRowType?.GetProperty("Key", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo ShownRowPickProp =
+            ShownRowType?.GetProperty("Pick", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         private static readonly PropertyInfo ShownRowKindProp =
             ShownRowType?.GetProperty("Kind", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         private static readonly PropertyInfo ShownRowIsDefaultProp =
@@ -168,6 +170,7 @@ namespace YargRoomBridge
         private static readonly object RowIdCancel = RowIdType != null ? Enum.Parse(RowIdType, "Cancel") : null;
         private static readonly object RowPickKindSetting = RowPickKindType != null ? Enum.Parse(RowPickKindType, "Setting") : null;
         private static readonly object ProfileSettingLeftyFlip = ProfileSettingType != null ? Enum.Parse(ProfileSettingType, "LeftyFlip") : null;
+        private static readonly object ProfileSettingMenuControl = ProfileSettingType != null ? Enum.Parse(ProfileSettingType, "MenuControl") : null;
 
         private static readonly FieldInfo PndPlayerNameField =
             typeof(PlayerNameDisplay).GetField("_playerName", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -214,7 +217,8 @@ namespace YargRoomBridge
             Patch(CardViewType, "OnRowPicked", new[] { RowViewType },
                 prefix: nameof(CardView_OnRowPicked_Prefix));
             Patch(CardType, "Pick", new[] { RowPickType, typeof(int), typeof(bool) },
-                prefix: nameof(Card_Pick_Prefix));
+                prefix: nameof(Card_Pick_Prefix),
+                postfix: nameof(Card_Pick_Postfix));
             Patch(CardViewType, "ShowHeader", new[] { ShownHeaderType },
                 postfix: nameof(CardView_ShowHeader_Postfix));
             Patch(OptionRulesType, "Collect", new[] { CardType },
@@ -236,6 +240,19 @@ namespace YargRoomBridge
             if (band == null) return null;
             var seating = BandSeatingProp?.GetValue(band);
             return seating != null ? SeatingCardsProp?.GetValue(seating) as IList : null;
+        }
+
+        public static bool IsOvershellStripVisible()
+        {
+            try
+            {
+                var strip = MenuManager.Instance?.Overshell;
+                return strip != null && strip.IsStripVisible;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public static bool IsDifficultySelectOpen()
@@ -495,7 +512,54 @@ namespace YargRoomBridge
 
         private static void ScreenRows_For_Postfix(object card, object __result)
         {
-            if (!PartySettingsManager.AccountsModeEnabled || card == null || __result == null)
+            if (card == null || __result == null)
+            {
+                return;
+            }
+
+            // When Host Control is enabled, it overrides YARG v0.16's native Menu Control toggle
+            if (HostControlManager.IsEnabled && ProfileSettingMenuControl != null)
+            {
+                var allRows = ShownScreenRowsProp?.GetValue(__result) as IList;
+                if (allRows != null)
+                {
+                    for (int i = allRows.Count - 1; i >= 0; i--)
+                    {
+                        var r = allRows[i];
+                        if (r == null) continue;
+                        bool isMenuControl = false;
+
+                        if (ShownRowKeyProp != null && RowKeyIdField != null && RowKeyItemField != null)
+                        {
+                            var keyObj = ShownRowKeyProp.GetValue(r);
+                            if (keyObj != null &&
+                                Equals(RowKeyIdField.GetValue(keyObj), RowIdToggle) &&
+                                Equals(RowKeyItemField.GetValue(keyObj), ProfileSettingMenuControl))
+                            {
+                                isMenuControl = true;
+                            }
+                        }
+
+                        if (!isMenuControl && ShownRowPickProp != null && RowPickKindProp != null && RowPickSettingProp != null)
+                        {
+                            var pickObj = ShownRowPickProp.GetValue(r);
+                            if (pickObj != null &&
+                                Equals(RowPickKindProp.GetValue(pickObj), RowPickKindSetting) &&
+                                Equals(RowPickSettingProp.GetValue(pickObj), ProfileSettingMenuControl))
+                            {
+                                isMenuControl = true;
+                            }
+                        }
+
+                        if (isMenuControl)
+                        {
+                            allRows.RemoveAt(i);
+                        }
+                    }
+                }
+            }
+
+            if (!PartySettingsManager.AccountsModeEnabled)
             {
                 return;
             }
@@ -691,6 +755,22 @@ namespace YargRoomBridge
             return false;
         }
 
+        private static void Card_Pick_Postfix(object __instance)
+        {
+            if (!PartySettingsManager.AccountsModeEnabled || __instance == null)
+            {
+                return;
+            }
+
+            var player = CardPlayerProp?.GetValue(__instance) as YargPlayer;
+            if (player?.Profile == null || player.Profile.IsBot)
+            {
+                return;
+            }
+
+            PartyAccountManager.SyncSlotPrefsToServerIfChanged(player);
+        }
+
         private static void CardView_ShowHeader_Postfix(object __instance, object header)
         {
             if (!PartySettingsManager.AccountsModeEnabled || __instance == null || header == null)
@@ -698,8 +778,39 @@ namespace YargRoomBridge
                 return;
             }
 
+            var heading = CardViewHeadingField?.GetValue(__instance) as TextMeshProUGUI;
+            if (heading == null)
+            {
+                return;
+            }
+
             var profile = ShownHeaderProfileProp?.GetValue(header) as YargProfile;
-            if (profile == null || profile.IsBot)
+            if (profile == null)
+            {
+                // Band-aid: relabel YARG v0.16's native Overshell "Profile" headers to "Device"
+                // when Party Accounts Mode is active so hardware slots aren't confused with players.
+                string rawTitle = heading.text ?? "";
+                string relabeled = rawTitle
+                    .Replace("Select Profile", "Select Device")
+                    .Replace("Pick a Profile", "Pick a Device")
+                    .Replace("Choose Profile", "Choose Device")
+                    .Replace("Profiles", "Devices")
+                    .Replace("Profile", "Device")
+                    .Replace("profiles", "devices")
+                    .Replace("profile", "device");
+                if (!string.Equals(relabeled, rawTitle, StringComparison.Ordinal))
+                {
+                    heading.text = relabeled;
+                    if (CardViewFitHeaderMethod != null && CardViewWidthProp != null)
+                    {
+                        float width = (float)CardViewWidthProp.GetValue(__instance);
+                        CardViewFitHeaderMethod.Invoke(__instance, new object[] { width });
+                    }
+                }
+                return;
+            }
+
+            if (profile.IsBot)
             {
                 return;
             }
@@ -707,12 +818,6 @@ namespace YargRoomBridge
             var card = CardViewModelField?.GetValue(__instance);
             var player = card != null ? CardPlayerProp?.GetValue(card) as YargPlayer : PlayerContainer.GetPlayerFromProfile(profile);
             if (player?.Profile == null || player.Profile.IsBot)
-            {
-                return;
-            }
-
-            var heading = CardViewHeadingField?.GetValue(__instance) as TextMeshProUGUI;
-            if (heading == null)
             {
                 return;
             }
@@ -850,6 +955,7 @@ namespace YargRoomBridge
         private static void PlayerContainer_SaveProfiles_Prefix()
         {
             DemoModeManager.RestorePlayersForSave();
+            PartyAccountManager.CaptureAndSyncActiveSlotsBeforeSave();
             PartyAccountManager.RestoreBaselinesForSave();
         }
 

@@ -1219,6 +1219,25 @@ function startServer(overrideConfig = null, { autoOpen = false } = {}) {
         return sendJson(res, 200, { accounts: accountsMgr.getAccountsForYargSync(db) });
       }
 
+      if (method === 'POST' && pathname === '/api/accounts/prefs/sync') {
+        const body = await readJsonBody(req);
+        const accountId = String(body.accountId || '').trim();
+        const family = String(body.family || '').trim();
+        const validFamilies = ['guitar', 'sixFret', 'drums', 'vocals', 'keys'];
+        if (!accountId || !validFamilies.includes(family) || !body.prefs || typeof body.prefs !== 'object') {
+          return sendJson(res, 400, { error: 'Invalid accountId, family, or prefs payload.' });
+        }
+        const existing = db.getAccountById(accountId);
+        if (!existing) {
+          return sendJson(res, 404, { error: 'Account not found.' });
+        }
+        const merged = accountsMgr.normalizePrefs({ [family]: body.prefs }, existing.prefs);
+        const updated = db.updateAccountPrefs(existing.id, merged);
+        accountsMgr.markActiveTonight(existing.id);
+        syncPartyToYarg();
+        return sendJson(res, 200, { ok: true, accountId: updated.id, family, prefs: merged[family] });
+      }
+
       if (method === 'POST' && pathname === '/api/accounts/scores') {
         const body = await readJsonBody(req);
         const result = leaderboards.processSubmittedScores({

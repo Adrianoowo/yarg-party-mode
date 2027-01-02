@@ -1,6 +1,6 @@
 {
   "name": "yarg-party-mode",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Mobile-friendly YARG party mode server, live setlist & song adder, BepInEx bridge plugin, and guided setup wizard",
   "main": "src/server.js",
   "scripts": {

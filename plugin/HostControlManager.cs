@@ -742,6 +742,13 @@ namespace YargRoomBridge
                 return true;
             }
 
+            // Allow non-host players to press Start/Options to open their own v0.16 Overshell card
+            // so they can assign their player account and adjust personal settings.
+            if (action == MenuAction.Start && PartyAccountPatches.IsOvershellStripVisible() && !player.Profile.IsBot)
+            {
+                return true;
+            }
+
             if (!player.Profile.IsBot && input.Button && CanHijackNow(nav) && !IsDrumGameMode(player.Profile.GameMode))
             {
                 if (_hijackTracker.RecordPress(player.Profile.Id, action, Time.unscaledTime))
