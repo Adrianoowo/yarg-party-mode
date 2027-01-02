@@ -18,7 +18,9 @@ using YARG.Gameplay;
 using YARG.Menu;
 using YARG.Menu.Navigation;
 using YARG.Menu.Persistent;
+using YARG.Menu.Settings;
 using YARG.Player;
+using YARG.Playlists;
 using YARG.Settings.Types;
 using YARG.Song;
 
@@ -67,6 +69,7 @@ namespace YargRoomBridge
             public Instrument OrigCurrentInstrument;
             public Difficulty OrigCurrentDifficulty;
             public byte OrigHarmonyIndex;
+            public PartyVocalsChartPreference OrigPartyVocalsChartPreference;
             public Modifier OrigModifiers;
         }
 
@@ -76,6 +79,7 @@ namespace YargRoomBridge
             public Instrument Instrument;
             public Difficulty Difficulty;
             public byte HarmonyIndex;
+            public PartyVocalsChartPreference PartyVocalsChartPreference;
             public bool SittingOut;
         }
 
@@ -575,10 +579,16 @@ namespace YargRoomBridge
 
             SceneIndex scene = GetCurrentSceneSafe();
             bool inEligibleScene = scene == SceneIndex.Menu || scene == SceneIndex.Score;
+            bool dialogOpen = false;
+            try { dialogOpen = DialogManager.Instance != null && DialogManager.Instance.IsDialogShowing; } catch { }
+            bool settingsOpen = false;
+            try { settingsOpen = SettingsMenu.Instance != null && SettingsMenu.Instance.gameObject.activeInHierarchy; } catch { }
 
             if (!AutoStartEnabled ||
                 anyAutoWakeInput ||
                 IsLoadingActiveSafe() ||
+                dialogOpen ||
+                settingsOpen ||
                 !inEligibleScene ||
                 SongContainer.Count == 0)
             {
@@ -863,12 +873,10 @@ namespace YargRoomBridge
             _songSettled = false;
             _loadStartTime = Time.unscaledTime;
 
+            Setlist.EndShow();
             GlobalVariables.State = PersistentState.Default;
-            GlobalVariables.State.CurrentSong = song;
+            GlobalVariables.State.SetPlaybackSong(song);
             GlobalVariables.State.IsPractice = false;
-            GlobalVariables.State.PlayingAShow = false;
-            GlobalVariables.State.ShowSongs = new List<SongEntry> { song };
-            GlobalVariables.State.ShowIndex = 0;
             GlobalVariables.State.SongSpeed = 1f;
             GlobalVariables.State.PlayingWithReplay = false;
             GlobalVariables.State.CurrentReplay = null;
@@ -991,6 +999,7 @@ namespace YargRoomBridge
                         OrigCurrentInstrument = profile.CurrentInstrument,
                         OrigCurrentDifficulty = profile.CurrentDifficulty,
                         OrigHarmonyIndex = profile.HarmonyIndex,
+                        OrigPartyVocalsChartPreference = profile.PartyVocalsChartPreference,
                         OrigModifiers = profile.CurrentModifiers
                     });
                 }
@@ -1037,6 +1046,7 @@ namespace YargRoomBridge
                 Instrument chosenInst = snap.OrigCurrentInstrument;
                 Difficulty chosenDiff = snap.OrigCurrentDifficulty;
                 byte chosenHarmonyIndex = 0;
+                PartyVocalsChartPreference chosenVocalPref = snap.OrigPartyVocalsChartPreference;
 
                 if (playableInstruments.Count > 0)
                 {
@@ -1053,9 +1063,16 @@ namespace YargRoomBridge
                         chosenInst = playableInstruments[0];
                     }
 
-                    if (chosenInst == Instrument.Vocals || chosenInst == Instrument.Harmony)
+                    if (chosenInst == Instrument.PartyVocals || chosenInst == Instrument.Vocals || chosenInst == Instrument.Harmony)
                     {
-                        if (vocalsClaimed == 0)
+                        if (profile.GameMode == GameMode.Vocals)
+                        {
+                            chosenInst = Instrument.PartyVocals;
+                            chosenVocalPref = songHasHarmony ? PartyVocalsChartPreference.Harmony : PartyVocalsChartPreference.Solo;
+                            chosenHarmonyIndex = 0;
+                            foundPlayable = TryPickHighestDifficulty(song, chosenInst, out chosenDiff);
+                        }
+                        else if (vocalsClaimed == 0)
                         {
                             vocalsClaimed++;
                             chosenHarmonyIndex = 0;
@@ -1085,6 +1102,7 @@ namespace YargRoomBridge
                     Instrument = chosenInst,
                     Difficulty = chosenDiff,
                     HarmonyIndex = chosenHarmonyIndex,
+                    PartyVocalsChartPreference = chosenVocalPref,
                     SittingOut = !foundPlayable
                 };
                 _activeDemoAssignments.Add(assignment);
@@ -1099,12 +1117,13 @@ namespace YargRoomBridge
                 (GameMode.FiveFretGuitar, Instrument.FiveFretGuitar, "Demo Guitar"),
                 (GameMode.FiveFretGuitar, Instrument.FiveFretBass, "Demo Bass"),
                 (GameMode.FourLaneDrums, Instrument.ProDrums, "Demo Drums"),
-                (GameMode.Vocals, Instrument.Vocals, "Demo Vocals")
+                (GameMode.Vocals, Instrument.PartyVocals, "Demo Vocals")
             };
 
             foreach (var cand in candidates)
             {
                 Instrument chosenInst = cand.Inst;
+                PartyVocalsChartPreference vocalPref = PartyVocalsChartPreference.Harmony;
                 if (cand.Inst == Instrument.ProDrums)
                 {
                     if (song.HasInstrument(Instrument.ProDrums))
@@ -1118,6 +1137,21 @@ namespace YargRoomBridge
                     else if (song.HasInstrument(Instrument.FiveLaneDrums))
                     {
                         chosenInst = Instrument.FiveLaneDrums;
+                    }
+                    else
+                    {
+                        continue;
+                    }
+                }
+                else if (cand.Inst == Instrument.PartyVocals)
+                {
+                    if (song.HasInstrument(Instrument.Harmony))
+                    {
+                        vocalPref = PartyVocalsChartPreference.Harmony;
+                    }
+                    else if (song.HasInstrument(Instrument.Vocals))
+                    {
+                        vocalPref = PartyVocalsChartPreference.Solo;
                     }
                     else
                     {
@@ -1143,6 +1177,7 @@ namespace YargRoomBridge
                         GameMode = cand.Mode,
                         CurrentInstrument = chosenInst,
                         PreferredInstrument = chosenInst,
+                        PartyVocalsChartPreference = vocalPref,
                         CurrentDifficulty = chosenDiff,
                         DifficultyFallback = chosenDiff
                     };
@@ -1150,7 +1185,7 @@ namespace YargRoomBridge
                     if (PlayerContainer.AddProfile(profile))
                     {
                         _tempDemoProfiles.Add(profile);
-                        var created = PlayerContainer.CreatePlayerFromProfile(profile, false);
+                        var created = PlayerContainer.CreatePlayerFromProfile(profile, false, claimProfile: false);
                         if (created != null)
                         {
                             _tempDemoPlayers.Add(created);
@@ -1211,6 +1246,7 @@ namespace YargRoomBridge
             profile.CurrentInstrument = assignment.Instrument;
             profile.CurrentDifficulty = assignment.Difficulty;
             profile.HarmonyIndex = assignment.HarmonyIndex;
+            profile.PartyVocalsChartPreference = assignment.PartyVocalsChartPreference;
             assignment.Player.SittingOut = assignment.SittingOut;
         }
 
@@ -1268,7 +1304,7 @@ namespace YargRoomBridge
                     {
                         if (prof != null && PlayerContainer.AddProfile(prof))
                         {
-                            var created = PlayerContainer.CreatePlayerFromProfile(prof, false);
+                            var created = PlayerContainer.CreatePlayerFromProfile(prof, false, claimProfile: false);
                             if (created != null)
                             {
                                 _tempDemoPlayers.Add(created);
@@ -1319,6 +1355,7 @@ namespace YargRoomBridge
                 profile.CurrentInstrument = snap.OrigCurrentInstrument;
                 profile.CurrentDifficulty = snap.OrigCurrentDifficulty;
                 profile.HarmonyIndex = snap.OrigHarmonyIndex;
+                profile.PartyVocalsChartPreference = snap.OrigPartyVocalsChartPreference;
                 profile.RemoveModifiers(~Modifier.None);
                 if (snap.OrigModifiers != Modifier.None)
                 {
@@ -1406,7 +1443,7 @@ namespace YargRoomBridge
                 if (song.HasInstrument(Instrument.ProDrums) ||
                     song.HasInstrument(Instrument.FourLaneDrums) ||
                     song.HasInstrument(Instrument.FiveLaneDrums)) count++;
-                if (song.HasInstrument(Instrument.Vocals)) count++;
+                if (song.HasInstrument(Instrument.Vocals) || song.HasInstrument(Instrument.Harmony)) count++;
                 return count;
             }
 
@@ -1448,11 +1485,15 @@ namespace YargRoomBridge
             foreach (var inst in possible)
             {
                 bool hasInst;
-                if (inst == Instrument.FourLaneDrums)
+                if (inst == Instrument.FourLaneDrums || inst == Instrument.ProDrums || inst == Instrument.FiveLaneDrums)
                 {
                     hasInst = song.HasInstrument(Instrument.FourLaneDrums) ||
                               song.HasInstrument(Instrument.FiveLaneDrums) ||
                               song.HasInstrument(Instrument.ProDrums);
+                }
+                else if (inst == Instrument.PartyVocals)
+                {
+                    hasInst = song.HasInstrument(Instrument.Vocals) || song.HasInstrument(Instrument.Harmony);
                 }
                 else
                 {
@@ -1495,9 +1536,14 @@ namespace YargRoomBridge
 
         private static bool HasPlayableDifficulty(SongEntry song, Instrument inst, Difficulty diff)
         {
-            if ((inst == Instrument.Vocals || inst == Instrument.Harmony) && diff == Difficulty.ExpertPlus)
+            if ((inst == Instrument.Vocals || inst == Instrument.Harmony || inst == Instrument.PartyVocals) && diff == Difficulty.ExpertPlus)
             {
                 return false;
+            }
+
+            if (inst == Instrument.PartyVocals)
+            {
+                return song.HasInstrument(Instrument.Vocals) || song.HasInstrument(Instrument.Harmony);
             }
 
             if (inst == Instrument.ProKeys && diff == Difficulty.Beginner)
@@ -1505,14 +1551,22 @@ namespace YargRoomBridge
                 return false;
             }
 
-            if (inst == Instrument.FourLaneDrums)
+            if (song[inst][diff])
             {
-                return song[Instrument.FourLaneDrums][diff] ||
-                       song[Instrument.FiveLaneDrums][diff] ||
-                       song[Instrument.ProDrums][diff];
+                return true;
             }
 
-            return song[inst][diff];
+            if (inst == Instrument.FourLaneDrums || inst == Instrument.ProDrums)
+            {
+                return song[Instrument.FiveLaneDrums][diff];
+            }
+
+            if (inst == Instrument.FiveLaneDrums)
+            {
+                return song[Instrument.ProDrums][diff];
+            }
+
+            return false;
         }
 
         private static void RecordRecentSong(string hash)

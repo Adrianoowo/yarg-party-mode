@@ -10,14 +10,20 @@ const INST_LABELS = {
   FiveFretBass: 'Bass',
   FiveFretRhythm: 'Rhythm',
   FiveFretCoopGuitar: 'Co-op Guitar',
+  SixFretGuitar: '6-Fret Guitar',
+  SixFretBass: '6-Fret Bass',
+  SixFretRhythm: '6-Fret Rhythm',
+  SixFretCoopGuitar: '6-Fret Co-op',
   ProDrums: 'Pro Drums',
   FourLaneDrums: 'Drums',
   FiveLaneDrums: '5-Lane Drums',
   EliteDrums: 'Elite Drums',
   Vocals: 'Vocals',
+  PartyVocals: 'Party Vocals',
   Harmony: 'Harmony',
   Keys: 'Keys',
   ProKeys: 'Pro Keys',
+  SixLaneKeys: '6-Lane Keys',
 };
 
 function isDiscordOAuthConfigured(config) {

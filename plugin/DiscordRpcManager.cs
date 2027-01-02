@@ -13,6 +13,7 @@ using Newtonsoft.Json.Linq;
 using YARG;
 using YARG.Core;
 using YARG.Core.Song;
+using YARG.Core.Utility;
 using YARG.Integration;
 using YARG.Player;
 using YARG.Settings;
@@ -300,7 +301,7 @@ namespace YargRoomBridge
             foreach (var p in list)
             {
                 string diff = FormatDifficulty(p.Profile.CurrentDifficulty);
-                string inst = FormatInstrument(p.Profile.CurrentInstrument);
+                string inst = FormatPlayerInstrument(p);
                 string label = string.IsNullOrEmpty(diff) ? inst : $"{diff} {inst}";
                 if (p.Profile.IsBot && humans.Count == 0)
                 {
@@ -346,6 +347,22 @@ namespace YargRoomBridge
             return sb.ToString();
         }
 
+        private static string FormatPlayerInstrument(YargPlayer player)
+        {
+            if (player?.Profile == null) return string.Empty;
+            if (player.Profile.CurrentInstrument == Instrument.PartyVocals)
+            {
+                if (player.VocalSession != null)
+                {
+                    return player.VocalSession.SourceInstrument == Instrument.Harmony ? "Harmonies" : "Vocals";
+                }
+                return player.Profile.PartyVocalsChartPreference == PartyVocalsChartPreference.Harmony
+                    ? "Harmonies"
+                    : "Vocals";
+            }
+            return FormatInstrument(player.Profile.CurrentInstrument);
+        }
+
         private static string FormatInstrument(Instrument instrument)
         {
             return instrument switch
@@ -359,6 +376,7 @@ namespace YargRoomBridge
                 Instrument.SixFretBass => "6-Fret Bass",
                 Instrument.SixFretRhythm => "6-Fret Rhythm",
                 Instrument.SixFretCoopGuitar => "6-Fret Co-op",
+                Instrument.SixLaneKeys => "6-Lane Keys",
                 Instrument.FourLaneDrums => "Drums",
                 Instrument.ProDrums => "Pro Drums",
                 Instrument.FiveLaneDrums => "5-Lane Drums",
@@ -370,6 +388,7 @@ namespace YargRoomBridge
                 Instrument.ProKeys => "Pro Keys",
                 Instrument.Vocals => "Vocals",
                 Instrument.Harmony => "Harmonies",
+                Instrument.PartyVocals => "Vocals",
                 Instrument.Band => "Band",
                 _ => instrument.ToString()
             };
@@ -745,7 +764,15 @@ namespace YargRoomBridge
         private static string SafeStr(SortString s)
         {
             string value = s;
-            return string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
+            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+            try
+            {
+                return RichTextUtils.StripRichTextTags(value).Trim();
+            }
+            catch
+            {
+                return value.Trim();
+            }
         }
 
         private static string ClampUtf8(string value, int maxBytes)

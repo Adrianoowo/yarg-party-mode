@@ -137,7 +137,7 @@
     const pill = (ok, label, sub = '') =>
       `<div class="preflight-pill"><span class="dot ${ok ? 'ok' : 'busy'}"></span><div><strong>${esc(label)}</strong>${sub ? `<div style="font-size:0.75rem;color:var(--muted);">${esc(sub)}</div>` : ''}</div></div>`;
 
-    $('officialYargVer').textContent = env.yargVersion || 'v0.15.0';
+    $('officialYargVer').textContent = env.yargVersion || 'v0.16.0.1';
     $('preflightGrid').innerHTML = [
       pill(env.nodeOk, `Node ${env.nodeVersion}`, env.nodeOk ? 'Supported' : 'Needs >= 22.5'),
       pill(

@@ -10,14 +10,17 @@ using YARG.Core;
 using YARG.Core.Input;
 using YARG.Helpers;
 using YARG.Input;
+using YARG.Input.Bindings;
 using YARG.Integration;
 using YARG.Localization;
+using YARG.Menu.Common;
 using YARG.Menu.Data;
 using YARG.Menu.Dialogs;
 using YARG.Menu.MusicLibrary;
 using YARG.Menu.Navigation;
 using YARG.Menu.Persistent;
 using YARG.Player;
+using YARG.Playlists;
 using YARG.Settings;
 using YARG.Settings.Metadata;
 using YARG.Settings.Types;
@@ -34,16 +37,16 @@ namespace YargRoomBridge
 
         private static readonly FieldInfo PopupMenuField =
             typeof(MusicLibraryMenu).GetField("_popupMenu", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly MethodInfo IsNavBlockedMethod =
-            typeof(MusicLibraryMenu).GetMethod("IsNavigationSchemeBlocked", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo PopupNavGroupField =
             typeof(PopupMenu).GetField("_navGroup", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo PopupContainerField =
-            typeof(PopupMenu).GetField("_container", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly MethodInfo PopupBeforeItemsMethod =
+            typeof(PopupMenu).GetMethod("BeforeItems", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly MethodInfo PopupSetHeaderMethod =
             typeof(PopupMenu).GetMethod("SetHeader", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly MethodInfo PopupCreateItemUnlocalizedMethod =
-            typeof(PopupMenu).GetMethod("CreateItemUnlocalized", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly MethodInfo PopupInstantiateItemMethod =
+            typeof(PopupMenu).GetMethod("InstantiateItem", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly MethodInfo PopupResetScrollMethod =
+            typeof(PopupMenu).GetMethod("ResetScroll", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo DialogNavGroupField =
             typeof(Dialog).GetField("_navigationGroup", BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -60,6 +63,7 @@ namespace YargRoomBridge
 
         private static bool _initialized;
         private static bool _playerEventsSubscribed;
+        private static bool _setlistEventSubscribed;
         private static bool _pendingMusicLibraryNavRefresh;
 
         private static Guid? _hostProfileId;
@@ -143,6 +147,12 @@ namespace YargRoomBridge
                 _playerEventsSubscribed = true;
             }
 
+            if (!_setlistEventSubscribed)
+            {
+                Setlist.Changed += OnSetlistChanged;
+                _setlistEventSubscribed = true;
+            }
+
             _initialized = true;
             RefreshDrumSubscriptions();
 
@@ -166,6 +176,12 @@ namespace YargRoomBridge
                 PlayerContainer.PlayerAdded -= OnPlayerAdded;
                 PlayerContainer.PlayerRemoved -= OnPlayerRemoved;
                 _playerEventsSubscribed = false;
+            }
+
+            if (_setlistEventSubscribed)
+            {
+                Setlist.Changed -= OnSetlistChanged;
+                _setlistEventSubscribed = false;
             }
 
             _initialized = false;
@@ -242,7 +258,7 @@ namespace YargRoomBridge
 
         private static void SubscribeDrumPlayer(YargPlayer player)
         {
-            if (player?.Profile == null || player.Profile.IsBot || player.Bindings == null)
+            if (player?.Profile == null || player.Profile.IsBot || player.DeviceInfo == null)
             {
                 return;
             }
@@ -257,7 +273,7 @@ namespace YargRoomBridge
             GameInputProcessed handler = (ref GameInput input) => OnDrumGameplayInput(capturedPlayer, ref input);
             try
             {
-                player.Bindings.SubscribeToGameplayInputs(mode, handler);
+                player.DeviceInfo.SubscribeToGameplayInputs(handler);
                 _drumSubscriptions[player.Profile.Id] = (player, mode, handler);
             }
             catch (Exception ex)
@@ -276,7 +292,7 @@ namespace YargRoomBridge
             _drumSubscriptions.Remove(profileId);
             try
             {
-                sub.Player?.Bindings?.UnsubscribeFromGameplayInputs(sub.Mode, sub.Handler);
+                sub.Player?.DeviceInfo?.UnsubscribeFromGameplayInputs(sub.Handler);
             }
             catch
             {
@@ -602,6 +618,7 @@ namespace YargRoomBridge
             ResetNavigatorHolds(Navigator.Instance);
             SafeUpdateActivePlayers();
             try { DeviceMenuManager.RefreshActiveDevicesMenuIfOpen(); } catch { }
+            try { PartyAccountPatches.RefreshAllOvershellCards(false); } catch { }
 
             string msg = customToast ?? $"Menu Host: {FormatPlayerLabel(newHost)}";
             if (announceToast)
@@ -717,6 +734,14 @@ namespace YargRoomBridge
                 return true;
             }
 
+            // Inside v0.16 Overshell / DifficultySelect, or when a player has an expanded
+            // Overshell card on the MenuStrip, allow input through; OvershellStrip.CanControlMenus
+            // still restricts Back/HoldStartAll to Host.
+            if (PartyAccountPatches.IsDifficultySelectOpen() || PartyAccountPatches.IsPlayerOvershellCardExpanded(player))
+            {
+                return true;
+            }
+
             if (!player.Profile.IsBot && input.Button && CanHijackNow(nav) && !IsDrumGameMode(player.Profile.GameMode))
             {
                 if (_hijackTracker.RecordPress(player.Profile.Id, action, Time.unscaledTime))
@@ -780,8 +805,7 @@ namespace YargRoomBridge
             }
 
             var navGroup = PopupNavGroupField?.GetValue(popupMenu) as NavigationGroup;
-            var container = PopupContainerField?.GetValue(popupMenu) as Transform;
-            if (navGroup == null || container == null || PopupSetHeaderMethod == null || PopupCreateItemUnlocalizedMethod == null)
+            if (navGroup == null || PopupBeforeItemsMethod == null || PopupSetHeaderMethod == null || PopupInstantiateItemMethod == null)
             {
                 YargRoomBridgePlugin.Log?.LogError("PopupMenu reflection fields/methods missing for Change Host popup.");
                 IsShowingHostPicker = false;
@@ -789,12 +813,7 @@ namespace YargRoomBridge
                 return;
             }
 
-            navGroup.ClearNavigatables();
-            for (int i = container.childCount - 1; i >= 0; i--)
-            {
-                UnityEngine.Object.Destroy(container.GetChild(i).gameObject);
-            }
-
+            PopupBeforeItemsMethod.Invoke(popupMenu, null);
             PopupSetHeaderMethod.Invoke(popupMenu, new object[] { "Change Host" });
 
             var players = GetEligibleHostPlayers();
@@ -833,9 +852,10 @@ namespace YargRoomBridge
                     }
                 };
 
-                PopupCreateItemUnlocalizedMethod.Invoke(popupMenu, new object[] { label, onClick });
+                PopupInstantiateItemMethod.Invoke(popupMenu, new object[] { label, onClick, false });
             }
 
+            PopupResetScrollMethod?.Invoke(popupMenu, null);
             if (navGroup.Count > 0)
             {
                 navGroup.SelectAt(selectedIndex, SelectionOrigin.Programmatically);
@@ -954,6 +974,31 @@ namespace YargRoomBridge
             }
         }
 
+        private static void OnSetlistChanged()
+        {
+            var mlm = YargActions.GetMusicLibraryMenuSafe();
+            if (mlm == null || !mlm.gameObject.activeInHierarchy || IsMusicLibraryNavBlocked(mlm))
+            {
+                return;
+            }
+
+            try
+            {
+                mlm.SetNavigationScheme();
+            }
+            catch
+            {
+            }
+        }
+
+        private static bool IsMusicLibraryNavBlocked(MusicLibraryMenu mlm)
+        {
+            if (mlm == null) return true;
+            var popup = PopupMenuField?.GetValue(mlm) as PopupMenu;
+            return (popup != null && popup.gameObject.activeSelf) ||
+                   (DialogManager.Instance != null && DialogManager.Instance.IsDialogShowing);
+        }
+
         public static void OnSettingsMenuClosed()
         {
             if (!_pendingMusicLibraryNavRefresh)
@@ -969,30 +1014,9 @@ namespace YargRoomBridge
                 return;
             }
 
-            bool isBlocked = false;
-            try
+            if (!IsMusicLibraryNavBlocked(mlm))
             {
-                if (IsNavBlockedMethod != null)
-                {
-                    isBlocked = (bool)IsNavBlockedMethod.Invoke(mlm, null);
-                }
-                else
-                {
-                    var popup = PopupMenuField?.GetValue(mlm) as PopupMenu;
-                    isBlocked = (popup != null && popup.gameObject.activeSelf) ||
-                                (DialogManager.Instance != null && DialogManager.Instance.IsDialogShowing);
-                }
-            }
-            catch
-            {
-                var popup = PopupMenuField?.GetValue(mlm) as PopupMenu;
-                isBlocked = (popup != null && popup.gameObject.activeSelf) ||
-                            (DialogManager.Instance != null && DialogManager.Instance.IsDialogShowing);
-            }
-
-            if (!isBlocked)
-            {
-                mlm.SetNavigationScheme(true);
+                mlm.SetNavigationScheme();
             }
         }
 

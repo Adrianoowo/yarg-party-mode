@@ -33,6 +33,7 @@ namespace YargRoomBridge
             "Menu.Main.Options.Profiles",
             "Menu.Main.Options.Credits",
             "Menu.ProfileList.Name",
+            "Menu.ProfileList.ProfilesTab",
             "Menu.ProfileList.ActiveProfiles",
             "Menu.ProfileList.Players",
             "Menu.ProfileList.AddProfile",
@@ -40,35 +41,39 @@ namespace YargRoomBridge
             "Menu.MusicLibrary.NoPlayersConnected"
         };
 
-        private static readonly FieldInfo PlmNavGroupField =
-            typeof(ProfileListMenu).GetField("_navigationGroup", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo PlmSidebarField =
-            typeof(ProfileListMenu).GetField("_profileSidebar", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo PlmListTransformField =
-            typeof(ProfileListMenu).GetField("_profileList", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly MethodInfo PlmGetSelectedProfileMethod =
-            typeof(ProfileListMenu).GetMethod("GetSelectedProfile", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo PmNavGroupField =
+            typeof(ProfilesMenu).GetField("_navigationGroup", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo PmCenterPaneField =
+            typeof(ProfilesMenu).GetField("_profileCenterPane", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo PmLeftPaneListField =
+            typeof(ProfilesMenu).GetField("_leftPaneList", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo PmHeaderTabsField =
+            typeof(ProfilesMenu).GetField("_headerTabs", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo PmCurrentTabField =
+            typeof(ProfilesMenu).GetField("_currentTab", BindingFlags.Static | BindingFlags.NonPublic);
+        private static readonly MethodInfo PmGetSelectedProfileMethod =
+            typeof(ProfilesMenu).GetMethod("GetSelectedProfile", BindingFlags.Instance | BindingFlags.NonPublic);
 
         private static readonly FieldInfo PvProfileNameField =
             typeof(ProfileView).GetField("_profileName", BindingFlags.Instance | BindingFlags.NonPublic);
 
-        private static readonly FieldInfo PsProfileNameField =
-            typeof(ProfileSidebar).GetField("_profileName", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo PsActionButtonsField =
-            typeof(ProfileSidebar).GetField("_profileActionButtons", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo PsSidebarContentField =
-            typeof(ProfileSidebar).GetField("_sidebarContent", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo PsInputCalibrationField =
-            typeof(ProfileSidebar).GetField("_inputCalibrationField", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo PsProfileViewField =
-            typeof(ProfileSidebar).GetField("_profileView", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo PsProfileField =
-            typeof(ProfileSidebar).GetField("_profile", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo PcpProfileNameField =
+            typeof(ProfileCenterPane).GetField("_profileName", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo PcpSidebarContentField =
+            typeof(ProfileCenterPane).GetField("_sidebarContent", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo PcpInputCalibrationField =
+            typeof(ProfileCenterPane).GetField("_inputCalibrationField", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo PcpProfileViewField =
+            typeof(ProfileCenterPane).GetField("_profileView", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly PropertyInfo PcpProfileProp =
+            typeof(ProfileCenterPane).GetProperty("Profile", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 
         private static readonly FieldInfo OtProfileInfoMenuField =
             typeof(OverviewTab).GetField("_profileInfoMenu", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo OtProfileNameField =
             typeof(OverviewTab).GetField("_profileName", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo OtProfileSummaryHeaderField =
+            typeof(OverviewTab).GetField("_profileSummaryHeader", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo OtProfileExtrasField =
             typeof(OverviewTab).GetField("_profileExtras", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo OtTotalScoreField =
@@ -113,8 +118,8 @@ namespace YargRoomBridge
 
         private static readonly Dictionary<int, SidebarPartyUi> _sidebarUis = new Dictionary<int, SidebarPartyUi>();
 
-        private static ProfileListMenu _activeProfileListMenu;
-        private static bool _inProfileListOnEnable;
+        private static ProfilesMenu _activeProfilesMenu;
+        private static bool _inProfilesMenuOnEnable;
         private static bool _openingAssignPlayerDialog;
         private static bool _suppressCalibrationSync;
         private static bool _isRefreshingDevicesMenu;
@@ -150,7 +155,7 @@ namespace YargRoomBridge
             try
             {
                 RefreshSceneObjectsOfType<MainMenu>();
-                RefreshSceneObjectsOfType<ProfileListMenu>();
+                RefreshSceneObjectsOfType<ProfilesMenu>();
                 RefreshSceneObjectsOfType<ProfileInfoMenu>();
                 RefreshActiveDevicesMenuIfOpen();
                 HostControlManager.RefreshActivePlayersHud();
@@ -192,13 +197,14 @@ namespace YargRoomBridge
             }
         }
 
-        public static void OnProfileListEnablePrefix(ProfileListMenu menu)
+        public static void OnProfilesMenuEnablePrefix(ProfilesMenu menu)
         {
-            _activeProfileListMenu = menu;
-            _inProfileListOnEnable = true;
+            _activeProfilesMenu = menu;
+            _inProfilesMenuOnEnable = true;
             if (menu != null)
             {
                 RefreshLocalizedTexts(menu.gameObject);
+                UpdateProfilesMenuHeaderText(menu);
             }
             if (PartySettingsManager.AccountsModeEnabled)
             {
@@ -206,26 +212,57 @@ namespace YargRoomBridge
             }
         }
 
-        public static void OnProfileListEnablePostfix(ProfileListMenu menu)
+        private static void UpdateProfilesMenuHeaderText(ProfilesMenu menu)
         {
-            _inProfileListOnEnable = false;
-        }
-
-        public static void OnProfileListDisablePostfix(ProfileListMenu menu)
-        {
-            if (ReferenceEquals(_activeProfileListMenu, menu))
-            {
-                _activeProfileListMenu = null;
-            }
-            _inProfileListOnEnable = false;
-        }
-
-        public static void OnProfileListRefreshPostfix(ProfileListMenu menu)
-        {
-            if (menu == null || !PartySettingsManager.AccountsModeEnabled) return;
+            if (menu == null) return;
             try
             {
-                var navGroup = PlmNavGroupField?.GetValue(menu) as NavigationGroup;
+                var leftPane = PmLeftPaneListField?.GetValue(menu) as Transform;
+                var centerPane = PmCenterPaneField?.GetValue(menu) as Component;
+                var target = PartySettingsManager.AccountsModeEnabled ? "DEVICES" : "PROFILES";
+                var tmps = menu.GetComponentsInChildren<TextMeshProUGUI>(true);
+                foreach (var tmp in tmps)
+                {
+                    if (tmp == null) continue;
+                    if (leftPane != null && tmp.transform.IsChildOf(leftPane)) continue;
+                    if (centerPane != null && tmp.transform.IsChildOf(centerPane.transform)) continue;
+                    var t = (tmp.text ?? "").Trim();
+                    if (string.Equals(t, "PROFILES", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(t, "DEVICES", StringComparison.OrdinalIgnoreCase))
+                    {
+                        tmp.text = target;
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        public static void OnProfilesMenuEnablePostfix(ProfilesMenu menu)
+        {
+            _inProfilesMenuOnEnable = false;
+            if (menu != null)
+            {
+                UpdateProfilesMenuHeaderText(menu);
+            }
+        }
+
+        public static void OnProfilesMenuDisablePostfix(ProfilesMenu menu)
+        {
+            if (ReferenceEquals(_activeProfilesMenu, menu))
+            {
+                _activeProfilesMenu = null;
+            }
+            _inProfilesMenuOnEnable = false;
+        }
+
+        public static void OnProfilesMenuRefreshPostfix(ProfilesMenu menu)
+        {
+            if (menu == null || !PartySettingsManager.AccountsModeEnabled || !IsOnProfilesTab()) return;
+            try
+            {
+                var navGroup = PmNavGroupField?.GetValue(menu) as NavigationGroup;
                 if (navGroup != null && navGroup.Count > 0 && navGroup.SelectedBehaviour == null)
                 {
                     navGroup.SelectFirst();
@@ -236,7 +273,7 @@ namespace YargRoomBridge
             }
         }
 
-        public static bool HandleAddDevicePrefix(ProfileListMenu menu)
+        public static bool HandleAddDevicePrefix(ProfilesMenu menu)
         {
             if (!PartySettingsManager.AccountsModeEnabled || menu == null)
             {
@@ -245,15 +282,15 @@ namespace YargRoomBridge
 
             var profile = new YargProfile
             {
-                Name = ProfileListMenu.GetUniqueProfileName("New Device"),
+                Name = PlayerContainer.GetUniqueProfileName("New Device"),
                 NoteSpeed = 5f,
                 HighwayLength = 1f,
                 GameMode = GameMode.FiveFretGuitar,
-                EnginePreset = PartyAccountManager.GetCasualEnginePresetId()
+                EnginePreset = PartyAccountManager.GetDefaultPartyEnginePresetId(GameMode.FiveFretGuitar)
             };
 
             PlayerContainer.AddProfile(profile);
-            menu.RefreshList(profile);
+            menu.RefreshProfileList(profile);
             return false;
         }
 
@@ -262,14 +299,14 @@ namespace YargRoomBridge
             if (_isRefreshingDevicesMenu) return;
             try
             {
-                if (_activeProfileListMenu == null || !_activeProfileListMenu.gameObject.activeInHierarchy)
+                if (_activeProfilesMenu == null || !_activeProfilesMenu.gameObject.activeInHierarchy || !IsOnProfilesTab())
                 {
                     return;
                 }
 
                 _isRefreshingDevicesMenu = true;
-                var selected = keepSelected ?? (PlmGetSelectedProfileMethod?.Invoke(_activeProfileListMenu, null) as YargProfile);
-                _activeProfileListMenu.RefreshList(selected);
+                var selected = keepSelected ?? (PmGetSelectedProfileMethod?.Invoke(_activeProfilesMenu, null) as YargProfile);
+                _activeProfilesMenu.RefreshProfileList(selected);
             }
             catch
             {
@@ -278,6 +315,12 @@ namespace YargRoomBridge
             {
                 _isRefreshingDevicesMenu = false;
             }
+        }
+
+        private static bool IsOnProfilesTab()
+        {
+            var tab = PmCurrentTabField?.GetValue(null);
+            return tab == null || string.Equals(tab.ToString(), "Profiles", StringComparison.Ordinal);
         }
 
         public static void UpdateProfileViewDisplay(ProfileView view, YargProfile profile)
@@ -301,7 +344,7 @@ namespace YargRoomBridge
                     string playerName = PartyAccountManager.GetDisplayName(player);
                     bool isHost = HostControlManager.IsEnabled && HostControlManager.IsCurrentHost(player);
                     string hostBadge = isHost ? " <color=#FFD166>[HOST]</color>" : "";
-                    string inputWarn = (player.IsMissingMicrophone || player.IsMissingInputDevice)
+                    string inputWarn = (player.IsMissingMicrophone || player.IsMissingController)
                         ? " <color=#FF6B6B>(No Input)</color>"
                         : "";
 
@@ -309,16 +352,18 @@ namespace YargRoomBridge
                     if (tmp.rectTransform.rect.height <= 0f || tmp.rectTransform.rect.height >= 42f)
                     {
                         tmp.lineSpacing = -6f;
-                        tmp.text = $"<sprite name=\"{sprite}\"> <b>{slotName}</b>{inputWarn}\n<size=72%><color=#A9D6E5>{playerName}</color>{hostBadge}</size>";
+                        tmp.text = $"<sprite name=\"{sprite}\"> <b>{slotName}</b>\n<size=72%><color=#A9D6E5>{playerName}</color>{hostBadge}{inputWarn}</size>";
                     }
                     else
                     {
-                        tmp.text = $"<sprite name=\"{sprite}\"> <b>{slotName}</b>{inputWarn}  <size=78%><color=#A9D6E5>• {playerName}</color>{hostBadge}</size>";
+                        tmp.text = $"<sprite name=\"{sprite}\"> <b>{slotName}</b>  <size=78%><color=#A9D6E5>• {playerName}</color>{hostBadge}{inputWarn}</size>";
                     }
                 }
                 else
                 {
-                    string modeLabel = SafeLocalizeGameMode(profile.GameMode);
+                    string modeLabel = ShortGameModeLabel(profile.GameMode);
+                    tmp.overflowMode = TextOverflowModes.Ellipsis;
+                    tmp.textWrappingMode = TextWrappingModes.NoWrap;
                     tmp.text = $"<sprite name=\"{sprite}\"> {profile.Name}  <size=75%><color=#9AA5B1>({modeLabel})</color></size>";
                 }
             }
@@ -327,101 +372,21 @@ namespace YargRoomBridge
             }
         }
 
-        public static void OnSidebarUpdatedPrefix()
+        public static void OnCenterPaneUpdatedPrefix()
         {
             _suppressCalibrationSync = true;
         }
 
-        public static void OnSidebarUpdatedPostfix(ProfileSidebar sidebar, YargProfile profile)
+        public static void OnCenterPaneUpdatedPostfix(ProfileCenterPane pane, YargProfile profile)
         {
             _suppressCalibrationSync = false;
-            if (sidebar == null) return;
+            if (pane == null) return;
             try
             {
-                var ui = GetOrCreateSidebarUi(sidebar);
                 bool accountsOn = PartySettingsManager.AccountsModeEnabled;
-
-                if (PsActionButtonsField?.GetValue(sidebar) is Button[] buttons)
-                {
-                    foreach (var btn in buttons)
-                    {
-                        if (btn == null) continue;
-                        var labelTmp = btn.GetComponentInChildren<TextMeshProUGUI>(true);
-                        if (labelTmp == null) continue;
-
-                        int btnId = btn.GetInstanceID();
-                        if (!ui.OriginalActionButtonLabels.ContainsKey(btnId))
-                        {
-                            ui.OriginalActionButtonLabels[btnId] = labelTmp.text;
-                        }
-
-                        if (!accountsOn)
-                        {
-                            labelTmp.text = ui.OriginalActionButtonLabels[btnId];
-                            continue;
-                        }
-
-                        string orig = ui.OriginalActionButtonLabels[btnId] ?? "";
-                        string method = GetButtonPersistentMethod(btn);
-                        if (method == "EditProfile" || orig.IndexOf("EDIT PROFILE", StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            labelTmp.text = "CONFIGURE DEVICE";
-                        }
-                        else if (method == "AddDevice" || orig.IndexOf("ADD NEW DEVICE", StringComparison.OrdinalIgnoreCase) >= 0 || orig.IndexOf("ADD DEVICE", StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            labelTmp.text = "ADD INPUT";
-                        }
-                        else if (method == "RemoveDevice" || orig.IndexOf("REMOVE DEVICE", StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            labelTmp.text = "REMOVE INPUT";
-                        }
-                    }
-                }
-
-                var allTmps = sidebar.GetComponentsInChildren<TextMeshProUGUI>(true);
-                foreach (var tmp in allTmps)
-                {
-                    if (tmp == null) continue;
-                    if (ui.CardRoot != null && tmp.transform.IsChildOf(ui.CardRoot.transform)) continue;
-
-                    int tid = tmp.GetInstanceID();
-                    if (!ui.OriginalSidebarTmpLabels.TryGetValue(tid, out var origText))
-                    {
-                        string t = (tmp.text ?? "").Trim();
-                        if (string.Equals(t, "EDIT PROFILE AND BINDS", StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(t, "ADD NEW DEVICE", StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(t, "REMOVE DEVICE", StringComparison.OrdinalIgnoreCase))
-                        {
-                            origText = tmp.text;
-                            ui.OriginalSidebarTmpLabels[tid] = origText;
-                        }
-                        else
-                        {
-                            continue;
-                        }
-                    }
-
-                    if (!accountsOn)
-                    {
-                        tmp.text = origText;
-                    }
-                    else if (origText.IndexOf("EDIT PROFILE AND BINDS", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        tmp.text = "CONFIGURE DEVICE";
-                    }
-                    else if (origText.IndexOf("ADD NEW DEVICE", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        tmp.text = "ADD INPUT";
-                    }
-                    else if (origText.IndexOf("REMOVE DEVICE", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        tmp.text = "REMOVE INPUT";
-                    }
-                }
-
                 if (accountsOn && profile != null && !profile.IsBot)
                 {
-                    var calField = PsInputCalibrationField?.GetValue(sidebar) as TMP_InputField;
+                    var calField = PcpInputCalibrationField?.GetValue(pane) as TMP_InputField;
                     if (calField != null)
                     {
                         _suppressCalibrationSync = true;
@@ -441,17 +406,17 @@ namespace YargRoomBridge
             }
         }
 
-        public static void OnSidebarEnableSettingsPostfix(ProfileSidebar sidebar)
+        public static void OnCenterPaneEnableSettingsPostfix(ProfileCenterPane pane)
         {
-            if (sidebar == null) return;
+            if (pane == null) return;
             try
             {
-                var profile = PsProfileField?.GetValue(sidebar) as YargProfile;
-                var profileView = PsProfileViewField?.GetValue(sidebar) as ProfileView;
-                var sidebarContent = PsSidebarContentField?.GetValue(sidebar) as GameObject;
+                var profile = PcpProfileProp?.GetValue(pane) as YargProfile;
+                var profileView = PcpProfileViewField?.GetValue(pane) as ProfileView;
+                var sidebarContent = PcpSidebarContentField?.GetValue(pane) as GameObject;
                 if (sidebarContent == null) return;
 
-                var ui = GetOrCreateSidebarUi(sidebar);
+                var ui = GetOrCreateSidebarUi(pane);
                 var contentTransform = sidebarContent.transform;
 
                 bool showDevicesMode = PartySettingsManager.AccountsModeEnabled && profile != null && !profile.IsBot;
@@ -467,7 +432,7 @@ namespace YargRoomBridge
 
                 if (ui.CardRoot == null)
                 {
-                    BuildSidebarCard(sidebar, contentTransform, ui);
+                    BuildSidebarCard(pane, contentTransform, ui);
                 }
 
                 if (ui.CardRoot != null)
@@ -485,11 +450,20 @@ namespace YargRoomBridge
                         continue;
                     }
 
-                    if (child.name == "Instrument Select")
+                    string cname = child.name ?? "";
+                    if (cname == "Instrument Select" ||
+                        cname.IndexOf("Controller", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        cname.IndexOf("Microphone", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        cname.IndexOf("Device", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        child.SetActive(true);
+                        // Preserve v0.16's own active state for Controllers/Microphones (Vocals-only mics),
+                        // only forcing Instrument Select visible.
+                        if (cname == "Instrument Select")
+                        {
+                            child.SetActive(true);
+                        }
                     }
-                    else if (child.name == "Input Calibration")
+                    else if (cname == "Input Calibration")
                     {
                         child.SetActive(true);
                         var optionName = child.transform.Find("Option Name")?.GetComponent<TextMeshProUGUI>();
@@ -547,13 +521,13 @@ namespace YargRoomBridge
                 var assigned = PartyAccountManager.GetAssignedAccount(player);
                 string displayName = PartyAccountManager.GetDisplayName(player);
                 bool isHost = HostControlManager.IsEnabled && HostControlManager.IsCurrentHost(player);
-                bool missingInput = player.IsMissingMicrophone || player.IsMissingInputDevice;
+                bool missingInput = player.IsMissingMicrophone || player.IsMissingController;
 
                 ui.HeaderText.text = "ASSIGNED PLAYER";
                 ui.PlayerText.text = isHost ? $"{displayName} <color=#FFD166>[HOST]</color>" : displayName;
                 ui.SubText.text = assigned != null
                     ? "Preferences & scores synced from phone Account"
-                    : "Walk-up Guest · Lefty Flip available at Ready-Up";
+                    : "Walk-up Guest · Lefty Flip available in Overshell";
                 ui.HardwareText.text = DescribeHardwareInputs(player, profile);
                 ui.HardwareText.color = missingInput
                     ? new Color(1f, 0.48f, 0.48f, 1f)
@@ -609,10 +583,10 @@ namespace YargRoomBridge
             }
         }
 
-        private static SidebarPartyUi GetOrCreateSidebarUi(ProfileSidebar sidebar)
+        private static SidebarPartyUi GetOrCreateSidebarUi(ProfileCenterPane pane)
         {
             CleanupDestroyedSidebars();
-            int id = sidebar.GetInstanceID();
+            int id = pane.GetInstanceID();
             if (!_sidebarUis.TryGetValue(id, out var ui))
             {
                 ui = new SidebarPartyUi();
@@ -645,9 +619,9 @@ namespace YargRoomBridge
             }
         }
 
-        private static void BuildSidebarCard(ProfileSidebar sidebar, Transform parent, SidebarPartyUi ui)
+        private static void BuildSidebarCard(ProfileCenterPane pane, Transform parent, SidebarPartyUi ui)
         {
-            var templateTmp = PsProfileNameField?.GetValue(sidebar) as TextMeshProUGUI;
+            var templateTmp = PcpProfileNameField?.GetValue(pane) as TextMeshProUGUI;
             TMP_FontAsset font = templateTmp != null ? templateTmp.font : null;
 
             var cardGo = new GameObject("PartyAssignedPlayerCard", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter), typeof(LayoutElement));
@@ -768,13 +742,13 @@ namespace YargRoomBridge
             return btn;
         }
 
-        public static void OnSidebarCalibrationChangedPostfix(ProfileSidebar sidebar)
+        public static void OnCenterPaneCalibrationChangedPostfix(ProfileCenterPane pane)
         {
-            if (_suppressCalibrationSync || !PartySettingsManager.AccountsModeEnabled || sidebar == null) return;
+            if (_suppressCalibrationSync || !PartySettingsManager.AccountsModeEnabled || pane == null) return;
             try
             {
-                var profile = PsProfileField?.GetValue(sidebar) as YargProfile;
-                var calField = PsInputCalibrationField?.GetValue(sidebar) as TMP_InputField;
+                var profile = PcpProfileProp?.GetValue(pane) as YargProfile;
+                var calField = PcpInputCalibrationField?.GetValue(pane) as TMP_InputField;
                 if (profile == null || calField == null) return;
 
                 if (long.TryParse(calField.text, out var hardwareMs))
@@ -787,12 +761,12 @@ namespace YargRoomBridge
             }
         }
 
-        public static void OnSidebarNameEditModePostfix(ProfileSidebar sidebar, bool editing)
+        public static void OnCenterPaneNameEditModePostfix(ProfileCenterPane pane, bool editing)
         {
-            if (editing || sidebar == null) return;
+            if (editing || pane == null) return;
             try
             {
-                var profile = PsProfileField?.GetValue(sidebar) as YargProfile;
+                var profile = PcpProfileProp?.GetValue(pane) as YargProfile;
                 if (profile != null)
                 {
                     PartyAccountManager.UpdateSlotBaselineName(profile.Id, profile.Name);
@@ -804,13 +778,13 @@ namespace YargRoomBridge
             }
         }
 
-        public static void OnSidebarGameModeChangedPostfix(ProfileSidebar sidebar)
+        public static void OnCenterPaneGameModeChangedPostfix(ProfileCenterPane pane)
         {
-            if (!PartySettingsManager.AccountsModeEnabled || sidebar == null) return;
+            if (!PartySettingsManager.AccountsModeEnabled || pane == null) return;
             try
             {
-                var profile = PsProfileField?.GetValue(sidebar) as YargProfile;
-                var profileView = PsProfileViewField?.GetValue(sidebar) as ProfileView;
+                var profile = PcpProfileProp?.GetValue(pane) as YargProfile;
+                var profileView = PcpProfileViewField?.GetValue(pane) as ProfileView;
                 if (profile == null || profile.IsBot) return;
 
                 PartyAccountManager.UpdateSlotBaselineGameMode(profile);
@@ -820,7 +794,7 @@ namespace YargRoomBridge
                 {
                     profileView.UpdateDisplay(profile);
                 }
-                OnSidebarEnableSettingsPostfix(sidebar);
+                OnCenterPaneEnableSettingsPostfix(pane);
             }
             catch
             {
@@ -835,7 +809,7 @@ namespace YargRoomBridge
                 return;
             }
 
-            if (_inProfileListOnEnable && PartySettingsManager.AccountsModeEnabled)
+            if (_inProfilesMenuOnEnable && PartySettingsManager.AccountsModeEnabled && IsOnProfilesTab())
             {
                 AddEntryIfMissing(entries, MenuAction.Up, "Menu.Common.Up", () => NavigateList(-1), hide: true);
                 AddEntryIfMissing(entries, MenuAction.Down, "Menu.Common.Down", () => NavigateList(1), hide: true);
@@ -868,7 +842,7 @@ namespace YargRoomBridge
 
         private static bool AreShortcutsBlocked()
         {
-            if (_activeProfileListMenu == null || !_activeProfileListMenu.gameObject.activeInHierarchy)
+            if (_activeProfilesMenu == null || !_activeProfilesMenu.gameObject.activeInHierarchy || !IsOnProfilesTab())
             {
                 return true;
             }
@@ -887,7 +861,7 @@ namespace YargRoomBridge
         private static void NavigateList(int delta)
         {
             if (AreShortcutsBlocked()) return;
-            var navGroup = PlmNavGroupField?.GetValue(_activeProfileListMenu) as NavigationGroup;
+            var navGroup = PmNavGroupField?.GetValue(_activeProfilesMenu) as NavigationGroup;
             if (navGroup == null || navGroup.Count == 0) return;
             if (delta > 0) navGroup.SelectNext();
             else navGroup.SelectPrevious();
@@ -895,8 +869,8 @@ namespace YargRoomBridge
 
         private static ProfileView GetSelectedProfileView()
         {
-            if (_activeProfileListMenu == null) return null;
-            var listTransform = PlmListTransformField?.GetValue(_activeProfileListMenu) as Transform;
+            if (_activeProfilesMenu == null) return null;
+            var listTransform = PmLeftPaneListField?.GetValue(_activeProfilesMenu) as Transform;
             if (listTransform == null) return null;
             return listTransform.GetComponentsInChildren<ProfileView>(false).FirstOrDefault(v => v != null && v.Selected);
         }
@@ -919,7 +893,7 @@ namespace YargRoomBridge
         private static void OpenAssignPlayerForSelected()
         {
             if (AreShortcutsBlocked()) return;
-            var profile = PlmGetSelectedProfileMethod?.Invoke(_activeProfileListMenu, null) as YargProfile;
+            var profile = PmGetSelectedProfileMethod?.Invoke(_activeProfilesMenu, null) as YargProfile;
             if (profile == null || profile.IsBot) return;
 
             var player = PlayerContainer.GetPlayerFromProfile(profile);
@@ -935,7 +909,7 @@ namespace YargRoomBridge
         private static void ConfigureSelected()
         {
             if (AreShortcutsBlocked()) return;
-            var profile = PlmGetSelectedProfileMethod?.Invoke(_activeProfileListMenu, null) as YargProfile;
+            var profile = PmGetSelectedProfileMethod?.Invoke(_activeProfilesMenu, null) as YargProfile;
             if (profile == null || profile.IsBot) return;
 
             if (!PlayerContainer.IsProfileTaken(profile))
@@ -944,14 +918,15 @@ namespace YargRoomBridge
                 return;
             }
 
-            var sidebar = PlmSidebarField?.GetValue(_activeProfileListMenu) as ProfileSidebar;
-            sidebar?.EditProfile();
+            var tabs = PmHeaderTabsField?.GetValue(_activeProfilesMenu);
+            var selectTab = tabs?.GetType().GetMethod("SelectTabById", BindingFlags.Instance | BindingFlags.Public);
+            selectTab?.Invoke(tabs, new object[] { "bindings" });
         }
 
         private static void MakeHostSelected()
         {
             if (AreShortcutsBlocked() || !HostControlManager.IsEnabled) return;
-            var profile = PlmGetSelectedProfileMethod?.Invoke(_activeProfileListMenu, null) as YargProfile;
+            var profile = PmGetSelectedProfileMethod?.Invoke(_activeProfilesMenu, null) as YargProfile;
             if (profile == null || profile.IsBot) return;
 
             var player = PlayerContainer.GetPlayerFromProfile(profile);
@@ -1053,7 +1028,7 @@ namespace YargRoomBridge
             {
                 foreach (var closeNav in closeNavButtons)
                 {
-                    if (closeNav != null)
+                    if (closeNav != null && (navGroup.Navigatables == null || !navGroup.Navigatables.Contains(closeNav)))
                     {
                         navGroup.AddNavigatable(closeNav);
                     }
@@ -1098,7 +1073,10 @@ namespace YargRoomBridge
                 NavSelectedVisualField?.SetValue(nav, highlightGo);
             }
 
-            navGroup.AddNavigatable(nav);
+            if (navGroup.Navigatables == null || !navGroup.Navigatables.Contains(nav))
+            {
+                navGroup.AddNavigatable(nav);
+            }
         }
 
         public static string DescribeHardwareInputs(YargPlayer player, YargProfile profile)
@@ -1111,13 +1089,13 @@ namespace YargRoomBridge
             var names = new List<string>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            var bindings = player.Bindings;
-            if (bindings != null)
+            var deviceInfo = player.DeviceInfo;
+            if (deviceInfo != null)
             {
-                var devices = bindings.InputDevices;
-                if (devices != null)
+                var controllers = deviceInfo.Controllers;
+                if (controllers != null)
                 {
-                    foreach (var dev in devices)
+                    foreach (var dev in controllers)
                     {
                         if (dev == null) continue;
                         string dn = dev.displayName;
@@ -1128,10 +1106,16 @@ namespace YargRoomBridge
                     }
                 }
 
-                var mic = bindings.Microphone;
-                if (mic != null && !string.IsNullOrWhiteSpace(mic.DisplayName) && seen.Add(mic.DisplayName))
+                var mics = deviceInfo.Microphones;
+                if (mics != null)
                 {
-                    names.Add(mic.DisplayName);
+                    foreach (var mic in mics)
+                    {
+                        if (mic != null && !string.IsNullOrWhiteSpace(mic.DisplayName) && seen.Add(mic.DisplayName))
+                        {
+                            names.Add(mic.DisplayName);
+                        }
+                    }
                 }
             }
 
@@ -1166,6 +1150,11 @@ namespace YargRoomBridge
                 if (OtProfileNameField?.GetValue(tab) is TextMeshProUGUI nameTmp && nameTmp != null)
                 {
                     nameTmp.text = acct != null ? $"{slotName}  •  {acct.DisplayName}" : $"{slotName}  •  Guest";
+                }
+
+                if (OtProfileSummaryHeaderField?.GetValue(tab) is TextMeshProUGUI summaryHeader && summaryHeader != null)
+                {
+                    summaryHeader.text = acct != null ? $"{slotName}  •  {acct.DisplayName}" : $"{slotName}  •  Guest";
                 }
 
                 var extrasTmp = OtProfileExtrasField?.GetValue(tab) as TextMeshProUGUI;
@@ -1213,6 +1202,23 @@ namespace YargRoomBridge
                 }
             }
             return null;
+        }
+
+        private static string ShortGameModeLabel(GameMode mode)
+        {
+            return mode switch
+            {
+                GameMode.FiveFretGuitar => "5-Fret",
+                GameMode.SixFretGuitar => "6-Fret",
+                GameMode.FourLaneDrums => "4-Lane",
+                GameMode.FiveLaneDrums => "5-Lane",
+                GameMode.EliteDrums => "Elite",
+                GameMode.Vocals => "Vocals",
+                GameMode.PartyVocals => "Party Vocals",
+                GameMode.ProKeys => "Keys",
+                GameMode.ProGuitar => "Pro Guitar",
+                _ => SafeLocalizeGameMode(mode),
+            };
         }
 
         private static string SafeLocalizeGameMode(GameMode mode)

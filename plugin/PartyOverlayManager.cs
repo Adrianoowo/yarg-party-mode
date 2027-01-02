@@ -11,7 +11,10 @@ using UnityEngine.UI;
 using YARG;
 using YARG.Gameplay.HUD;
 using YARG.Menu;
+using YARG.Menu.Common;
+using YARG.Menu.Filters;
 using YARG.Menu.MusicLibrary;
+using YARG.Menu.Overshell;
 using YARG.Menu.Persistent;
 using YARG.Menu.Settings;
 
@@ -413,12 +416,23 @@ namespace YargRoomBridge
                 }
 
                 // Keep full stretch dimensions so VerticalLayoutGroup doesn't collapse toast heights;
-                // anchor pivot to bottom-center just above the HelpBar and scale down for compact pills.
+                // anchor pivot to bottom-center just above the HelpBar (and v0.16 Overshell strip when visible)
+                // and scale down for compact pills.
+                bool overshellVisible = false;
+                try
+                {
+                    overshellVisible = MenuManager.Instance != null &&
+                                       MenuManager.Instance.Overshell != null &&
+                                       MenuManager.Instance.Overshell.IsStripVisible;
+                }
+                catch
+                {
+                }
                 rt.anchorMin = new Vector2(0f, 0f);
                 rt.anchorMax = new Vector2(1f, 1f);
                 rt.pivot = new Vector2(0.5f, 0f);
                 rt.sizeDelta = Vector2.zero;
-                rt.anchoredPosition = new Vector2(0f, 82f);
+                rt.anchoredPosition = new Vector2(0f, overshellVisible ? 140f : 82f);
                 rt.localScale = new Vector3(0.76f, 0.76f, 1f);
 
                 if (_nativeToastVlg != null)
@@ -595,9 +609,12 @@ namespace YargRoomBridge
             tcFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             tcFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            // Maximized QR Modal (last child so it draws above toasts and mini QR)
-            _qrModalRoot = new GameObject("PartyQrModal", typeof(RectTransform), typeof(Image), typeof(Button));
+            // Maximized QR Modal (own nested Canvas at sortingOrder 1500 so it sits above ToastManager (1000) and Overshell)
+            _qrModalRoot = new GameObject("PartyQrModal", typeof(RectTransform), typeof(Image), typeof(Button), typeof(Canvas), typeof(GraphicRaycaster));
             _qrModalRoot.transform.SetParent(_rootObj.transform, false);
+            var modalCanvas = _qrModalRoot.GetComponent<Canvas>();
+            modalCanvas.overrideSorting = true;
+            modalCanvas.sortingOrder = 1500;
             var modalRect = _qrModalRoot.GetComponent<RectTransform>();
             modalRect.anchorMin = Vector2.zero;
             modalRect.anchorMax = Vector2.one;
@@ -720,6 +737,7 @@ namespace YargRoomBridge
 
             bool isLoading = IsLoadingActive();
             bool isSettingsOpen = IsSettingsOpen();
+            bool isFiltersOpen = IsFiltersOpen();
             bool isDialogOpen = IsDialogOpen();
             MenuManager.Menu topMenu = scene == SceneIndex.Menu ? YargActions.GetTopMenuSafe() : MenuManager.Menu.None;
             bool isPopupOpen = topMenu == MenuManager.Menu.MusicLibrary && IsMusicLibraryPopupOpen();
@@ -729,7 +747,8 @@ namespace YargRoomBridge
                                       scene == SceneIndex.Menu &&
                                       topMenu == MenuManager.Menu.MusicLibrary &&
                                       !isDialogOpen &&
-                                      !isPopupOpen;
+                                      !isPopupOpen &&
+                                      !isFiltersOpen;
             bool showQrInGameplay = mode == QrDisplayMode.SongSelectAndGameplay &&
                                     scene == SceneIndex.Gameplay;
 
@@ -1251,6 +1270,18 @@ namespace YargRoomBridge
             try
             {
                 return SettingsMenu.Instance != null && SettingsMenu.Instance.gameObject.activeInHierarchy;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool IsFiltersOpen()
+        {
+            try
+            {
+                return FiltersMenu.Instance != null && FiltersMenu.Instance.gameObject.activeInHierarchy;
             }
             catch
             {

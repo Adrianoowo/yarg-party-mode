@@ -6,9 +6,10 @@ const ACTIVE_WINDOW_MS = 1000 * 60 * 60 * 12; // 12 hours
 
 const VALID_INSTRUMENTS = {
   guitar: ['FiveFretGuitar', 'FiveFretBass', 'FiveFretRhythm', 'FiveFretCoopGuitar'],
+  sixFret: ['SixFretGuitar', 'SixFretBass', 'SixFretRhythm', 'SixFretCoopGuitar'],
   drums: ['ProDrums', 'FourLaneDrums', 'FiveLaneDrums', 'EliteDrums'],
-  vocals: ['Vocals', 'Harmony'],
-  keys: ['Keys', 'ProKeys'],
+  vocals: ['Vocals', 'PartyVocals', 'Harmony'],
+  keys: ['Keys', 'ProKeys', 'SixLaneKeys'],
 };
 
 const VALID_DIFFICULTIES = ['Beginner', 'Easy', 'Medium', 'Hard', 'Expert'];
@@ -39,9 +40,10 @@ function defaultInstrumentPrefs(family) {
     highwayLength: 1.0,
     leftyFlip: false,
     modifiers: [],
-    starPowerActivation: 'Freestyle',
+    starPowerActivation: 'RightmostNote',
     openLaneDisplay: 'IfChartContainsOpens',
     rangeEnabled: true,
+    proKeysChordNames: false,
     useCymbalModels: true,
     splitProTomsAndCymbals: false,
     swapSnareAndHiHat: false,
@@ -53,6 +55,7 @@ function defaultInstrumentPrefs(family) {
 function defaultPrefs() {
   return {
     guitar: defaultInstrumentPrefs('guitar'),
+    sixFret: defaultInstrumentPrefs('sixFret'),
     drums: defaultInstrumentPrefs('drums'),
     vocals: defaultInstrumentPrefs('vocals'),
     keys: defaultInstrumentPrefs('keys'),
@@ -82,9 +85,12 @@ function normalizeFamilyPrefs(family, raw, base = null) {
   const difficulty = VALID_DIFFICULTIES.includes(normalizedDiff)
     ? normalizedDiff
     : fallbackDiff;
-  const starPowerActivation = VALID_SP_ACTIVATION.includes(src.starPowerActivation)
+  const rawSp = VALID_SP_ACTIVATION.includes(src.starPowerActivation)
     ? src.starPowerActivation
     : d.starPowerActivation;
+  const starPowerActivation = (rawSp === 'Freestyle' || rawSp === 'RightmostLane')
+    ? 'RightmostNote'
+    : rawSp;
   const openLaneDisplay = VALID_OPEN_LANE_DISPLAY.includes(src.openLaneDisplay)
     ? src.openLaneDisplay
     : d.openLaneDisplay;
@@ -104,6 +110,7 @@ function normalizeFamilyPrefs(family, raw, base = null) {
     starPowerActivation,
     openLaneDisplay,
     rangeEnabled: src.rangeEnabled !== undefined ? Boolean(src.rangeEnabled) : Boolean(d.rangeEnabled),
+    proKeysChordNames: src.proKeysChordNames !== undefined ? Boolean(src.proKeysChordNames) : Boolean(d.proKeysChordNames),
     useCymbalModels: src.useCymbalModels !== undefined ? Boolean(src.useCymbalModels) : Boolean(d.useCymbalModels),
     splitProTomsAndCymbals: src.splitProTomsAndCymbals !== undefined ? Boolean(src.splitProTomsAndCymbals) : Boolean(d.splitProTomsAndCymbals),
     swapSnareAndHiHat: src.swapSnareAndHiHat !== undefined ? Boolean(src.swapSnareAndHiHat) : Boolean(d.swapSnareAndHiHat),
@@ -117,6 +124,7 @@ function normalizePrefs(raw, existing = null) {
   const src = raw && typeof raw === 'object' ? raw : {};
   return {
     guitar: normalizeFamilyPrefs('guitar', src.guitar, normalizeFamilyPrefs('guitar', base.guitar)),
+    sixFret: normalizeFamilyPrefs('sixFret', src.sixFret, normalizeFamilyPrefs('sixFret', base.sixFret)),
     drums: normalizeFamilyPrefs('drums', src.drums, normalizeFamilyPrefs('drums', base.drums)),
     vocals: normalizeFamilyPrefs('vocals', src.vocals, normalizeFamilyPrefs('vocals', base.vocals)),
     keys: normalizeFamilyPrefs('keys', src.keys, normalizeFamilyPrefs('keys', base.keys)),

@@ -8,7 +8,10 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { loadConfig, saveRuntimeConfig, readRuntimeConfig } = require('../src/config');
-const { inspectYargDir, isNodeVersionSupported } = require('../src/setup');
+const { YARG_VERSION, YARG_WIN_ZIP_URL, inspectYargDir, isNodeVersionSupported } = require('../src/setup');
+const { defaultPrefs, normalizePrefs, VALID_INSTRUMENTS } = require('../src/accounts');
+const { createDb } = require('../src/db');
+const { processSubmittedScores, getSongLeaderboard } = require('../src/leaderboards');
 
 function makeTempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -122,5 +125,130 @@ test('check-public-safety catches leaked user path and webhook', () => {
     });
   } finally {
     fs.rmSync(dirtyDir, { recursive: true, force: true });
+  }
+});
+
+test('setup targets YARG v0.16.0.1 official release', () => {
+  assert.equal(YARG_VERSION, 'v0.16.0.1');
+  assert.equal(
+    YARG_WIN_ZIP_URL,
+    'https://github.com/YARC-Official/YARG/releases/download/v0.16.0.1/YARG_v0.16.0.1-Windows-x64.zip'
+  );
+});
+
+test('account prefs support v0.16 sixFret, PartyVocals, SixLaneKeys, proKeysChordNames, and SP normalization', () => {
+  const d = defaultPrefs();
+  assert.ok(d.sixFret);
+  assert.equal(d.sixFret.preferredInstrument, 'SixFretGuitar');
+  assert.equal(d.guitar.starPowerActivation, 'RightmostNote');
+  assert.equal(d.keys.proKeysChordNames, false);
+  assert.ok(VALID_INSTRUMENTS.vocals.includes('PartyVocals'));
+  assert.ok(VALID_INSTRUMENTS.keys.includes('SixLaneKeys'));
+
+  const n = normalizePrefs({
+    guitar: { starPowerActivation: 'Freestyle' },
+    sixFret: { preferredInstrument: 'SixFretBass', difficulty: 'Hard', noteSpeed: 7.5 },
+    drums: { starPowerActivation: 'RightmostLane' },
+    vocals: { preferredInstrument: 'PartyVocals' },
+    keys: { preferredInstrument: 'SixLaneKeys', proKeysChordNames: true },
+  });
+  assert.equal(n.guitar.starPowerActivation, 'RightmostNote');
+  assert.equal(n.drums.starPowerActivation, 'RightmostNote');
+  assert.equal(n.sixFret.preferredInstrument, 'SixFretBass');
+  assert.equal(n.sixFret.difficulty, 'Hard');
+  assert.equal(n.sixFret.noteSpeed, 7.5);
+  assert.equal(n.vocals.preferredInstrument, 'PartyVocals');
+  assert.equal(n.keys.preferredInstrument, 'SixLaneKeys');
+  assert.equal(n.keys.proKeysChordNames, true);
+});
+
+test('leaderboards accept v0.16 SixFretGuitar, PartyVocals, and SixLaneKeys scores', () => {
+  const dir = makeTempDir('yarg-lb-v16-');
+  const db = createDb(path.join(dir, 'test.db'));
+  try {
+    const a1 = db.createAccount({
+      id: '11111111-1111-1111-1111-111111111111',
+      displayName: 'Alex',
+      usernameKey: 'alex',
+      passwordHash: 'salt:hash',
+      prefs: defaultPrefs(),
+    });
+    const a2 = db.createAccount({
+      id: '22222222-2222-2222-2222-222222222222',
+      displayName: 'Maya',
+      usernameKey: 'maya',
+      passwordHash: 'salt:hash',
+      prefs: defaultPrefs(),
+    });
+
+    const res = processSubmittedScores({
+      db,
+      accountsMgr: null,
+      discordMgr: null,
+      yargBridge: null,
+      queue: null,
+      body: {
+        scores: [
+          {
+            accountId: a1.id,
+            songHash: 'hash-6f',
+            songName: 'Test Six Fret',
+            songArtist: 'Test Band',
+            instrument: 'SixFretGuitar',
+            difficulty: 'Expert',
+            score: 120000,
+            percent: 98.5,
+            stars: 5,
+            isFc: false,
+            songSpeed: 1.0,
+            enginePresetName: 'Casual',
+          },
+          {
+            accountId: a2.id,
+            songHash: 'hash-pv',
+            songName: 'Test Party Vocals',
+            songArtist: 'Test Band',
+            instrument: 'PartyVocals',
+            difficulty: 'Medium',
+            score: 85000,
+            percent: 95.0,
+            stars: 5,
+            isFc: false,
+            songSpeed: 1.0,
+            enginePresetName: 'Default',
+          },
+          {
+            accountId: a1.id,
+            songHash: 'hash-6k',
+            songName: 'Test Six Lane Keys',
+            songArtist: 'Test Band',
+            instrument: 'SixLaneKeys',
+            difficulty: 'Hard',
+            score: 91000,
+            percent: 92.2,
+            stars: 4,
+            isFc: false,
+            songSpeed: 1.0,
+            enginePresetName: 'Default',
+          },
+        ],
+      },
+    });
+    assert.equal(res.saved, 3);
+    const lb6f = getSongLeaderboard({ db, accountsMgr: null, songHash: 'hash-6f', instrument: 'SixFretGuitar', difficulty: 'Expert' });
+    assert.equal(lb6f.entries.length, 1);
+    assert.equal(lb6f.entries[0].isRanked, true);
+    assert.equal(lb6f.entries[0].displayName, 'Alex');
+
+    const lbPv = getSongLeaderboard({ db, accountsMgr: null, songHash: 'hash-pv', instrument: 'PartyVocals', difficulty: 'Medium' });
+    assert.equal(lbPv.entries.length, 1);
+    assert.equal(lbPv.entries[0].displayName, 'Maya');
+
+    const lb6k = getSongLeaderboard({ db, accountsMgr: null, songHash: 'hash-6k', instrument: 'SixLaneKeys', difficulty: 'Hard' });
+    assert.equal(lb6k.entries.length, 1);
+    assert.equal(lb6k.entries[0].instrument, 'SixLaneKeys');
+  } finally {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

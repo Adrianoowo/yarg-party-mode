@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using BepInEx.Configuration;
+using YARG.Menu.Settings;
 using YARG.Settings;
 using YARG.Settings.Metadata;
 using YARG.Settings.Types;
@@ -170,22 +172,22 @@ namespace YargRoomBridge
                 }
 
                 var partyTab = new MetadataTab(PartyTabName, "Generic", null);
-                partyTab.Add(new HeaderMetadata("PartyMenuControl", isAdvanced: false));
-                partyTab.Add(new FieldMetadata(HostControlManager.SettingFieldName, hasDescription: true, isAdvanced: false));
+                partyTab.Add(new HeaderMetadata("PartyMenuControl", showPreview: false));
+                partyTab.Add(new FieldMetadata(HostControlManager.SettingFieldName, hasDescription: true));
 
-                partyTab.Add(new HeaderMetadata("PartyAccounts", isAdvanced: false));
-                partyTab.Add(new FieldMetadata(PartyAccountsModeField, hasDescription: true, isAdvanced: false));
+                partyTab.Add(new HeaderMetadata("PartyAccounts", showPreview: false));
+                partyTab.Add(new FieldMetadata(PartyAccountsModeField, hasDescription: true));
 
-                partyTab.Add(new HeaderMetadata("PartyQrDisplay", isAdvanced: false));
-                partyTab.Add(new FieldMetadata(PartyQrDisplayModeField, hasDescription: true, isAdvanced: false));
-                partyTab.Add(new FieldMetadata(PartyQrSizeField, hasDescription: true, isAdvanced: false));
+                partyTab.Add(new HeaderMetadata("PartyQrDisplay", showPreview: false));
+                partyTab.Add(new FieldMetadata(PartyQrDisplayModeField, hasDescription: true));
+                partyTab.Add(new FieldMetadata(PartyQrSizeField, hasDescription: true));
 
-                partyTab.Add(new HeaderMetadata("PartyNotifications", isAdvanced: false));
-                partyTab.Add(new FieldMetadata(PartyInGameToastsField, hasDescription: true, isAdvanced: false));
-                partyTab.Add(new FieldMetadata(PartyToastPositionField, hasDescription: true, isAdvanced: false));
+                partyTab.Add(new HeaderMetadata("PartyNotifications", showPreview: false));
+                partyTab.Add(new FieldMetadata(PartyInGameToastsField, hasDescription: true));
+                partyTab.Add(new FieldMetadata(PartyToastPositionField, hasDescription: true));
 
-                partyTab.Add(new HeaderMetadata("PartyDemoMode", isAdvanced: false));
-                partyTab.Add(new FieldMetadata(DemoModeManager.AutoStartSettingFieldName, hasDescription: true, isAdvanced: false));
+                partyTab.Add(new HeaderMetadata("PartyDemoMode", showPreview: false));
+                partyTab.Add(new FieldMetadata(DemoModeManager.AutoStartSettingFieldName, hasDescription: true));
 
                 var displayed = SettingsManager.DisplayedSettingsTabs;
                 int insertIdx = displayed.FindIndex(t => t.Name == "General");
@@ -201,6 +203,18 @@ namespace YargRoomBridge
                     int allIdx = allTabs.FindIndex(t => t.Name == "General");
                     allIdx = allIdx >= 0 ? allIdx + 1 : allTabs.Count;
                     allTabs.Insert(allIdx, partyTab);
+                }
+
+                // In v0.16, SettingsMenu caches sidebar categories once initialized.
+                if (SettingsMenu.Instance != null)
+                {
+                    var tabsInitField = typeof(SettingsMenu).GetField("_tabsInitialized", BindingFlags.Instance | BindingFlags.NonPublic);
+                    var ensureMethod = typeof(SettingsMenu).GetMethod("EnsureTabsInitialized", BindingFlags.Instance | BindingFlags.NonPublic);
+                    if (tabsInitField != null && (bool)tabsInitField.GetValue(SettingsMenu.Instance))
+                    {
+                        tabsInitField.SetValue(SettingsMenu.Instance, false);
+                        ensureMethod?.Invoke(SettingsMenu.Instance, null);
+                    }
                 }
             }
             catch (Exception ex)
@@ -280,7 +294,7 @@ namespace YargRoomBridge
                     value = "Party Accounts Mode";
                     return true;
                 case "Settings.Setting.PartyAccountsMode.Description":
-                    value = "Reworks Profiles into hardware Devices and lets you assign a phone Account (or Guest) directly from the Devices screen or during Ready-Up. Scores, preferences, and display names follow each Account across instruments.";
+                    value = "Reworks Profiles into hardware Devices and lets you assign a phone Account (or Guest) directly from the Devices screen or in the Overshell. Scores, preferences, and display names follow each Account across instruments.";
                     return true;
 
                 case "Settings.Setting.PartyQrDisplayMode.Name":
@@ -367,8 +381,17 @@ namespace YargRoomBridge
 
                 case "Menu.Main.Options.Profiles":
                 case "Menu.ProfileList.Name":
+                case "Menu.ProfileList.ProfilesTab":
                     if (!AccountsModeEnabled) { value = null; return false; }
                     value = "Devices";
+                    return true;
+                case "Menu.ProfileList.Tooltip.Header.AddProfile.Title":
+                    if (!AccountsModeEnabled) { value = null; return false; }
+                    value = "Add Device";
+                    return true;
+                case "Menu.ProfileList.Tooltip.Header.AddProfile.Text":
+                    if (!AccountsModeEnabled) { value = null; return false; }
+                    value = "Create a new hardware device slot for guitars, drums, vocals, or keys.";
                     return true;
                 case "Menu.ProfileList.ActiveProfiles":
                     if (!AccountsModeEnabled) { value = null; return false; }
@@ -395,8 +418,17 @@ namespace YargRoomBridge
                     value = "This device has no input assigned! Assign one from the Devices menu.";
                     return true;
                 case "Menu.DifficultySelect.WarningVocalistNoMicrophone":
+                case "Menu.DifficultySelect.Band.NoMicrophone":
                     if (!AccountsModeEnabled) { value = null; return false; }
                     value = "This vocal device has no microphone assigned! Assign one from the Devices menu.";
+                    return true;
+                case "Menu.DifficultySelect.Band.ChangeProfile":
+                    if (!AccountsModeEnabled) { value = null; return false; }
+                    value = "Assign Player";
+                    return true;
+                case "Menu.DifficultySelect.Band.ChooseProfile":
+                    if (!AccountsModeEnabled) { value = null; return false; }
+                    value = "Select Player";
                     return true;
                 case "Menu.Toast.ProfileCreated":
                     if (!AccountsModeEnabled) { value = null; return false; }

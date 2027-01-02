@@ -51,9 +51,12 @@
       $('qrImg').src = `/api/qr.svg?t=${Date.now()}`;
     }
 
-    $('dispYargDot').className = 'dot ' + (y.connected ? (y.scene === 'Gameplay' ? 'busy' : 'ok') : 'err');
+    const demoActive = Boolean(y.demoMode && y.demoMode !== 'off');
+    $('dispYargDot').className = 'dot ' + (y.connected ? (y.scene === 'Gameplay' || demoActive ? 'busy' : 'ok') : 'err');
     $('dispYargText').textContent = y.connected
-      ? `YARG Live • ${y.scene || 'Menu'}${y.playerCount ? ` • ${y.playerCount}p` : ''}`
+      ? demoActive
+        ? `YARG Demo Mode (${y.demoMode === 'manual' ? 'Manual' : 'Auto'})`
+        : `YARG Live • ${y.scene || 'Menu'}${y.playerCount ? ` • ${y.playerCount}p` : ''}`
       : 'YARG Party: Offline';
 
     const w = state.worker || {};
@@ -65,7 +68,7 @@
       : 'AI Worker: Offline';
 
     // Now playing + live setlist
-    if (y.connected && y.currentSong && y.scene === 'Gameplay') {
+    if (y.connected && y.currentSong && (y.scene === 'Gameplay' || demoActive)) {
       $('dispNowPlaying').innerHTML = `
         <div class="card card-ai" style="margin-bottom:10px;">
           <div class="song-row">
@@ -73,7 +76,7 @@
               <div class="song-title" style="font-size:19px;">♪ ${esc(y.currentSong.name)}</div>
               <div class="song-sub">${esc(y.currentSong.artist)}</div>
             </div>
-            <span class="badge ok">Playing Now</span>
+            <span class="badge ${demoActive ? 'warn' : 'ok'}">${demoActive ? 'Demo Mode' : 'Playing Now'}</span>
           </div>
         </div>`;
     } else {

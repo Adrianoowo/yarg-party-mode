@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using TMPro;
@@ -311,7 +312,7 @@ namespace YargRoomBridge
             {
                 foreach (var closeNav in closeNavButtons)
                 {
-                    if (closeNav != null)
+                    if (closeNav != null && (navGroup.Navigatables == null || !navGroup.Navigatables.Contains(closeNav)))
                     {
                         navGroup.AddNavigatable(closeNav);
                     }
@@ -353,7 +354,10 @@ namespace YargRoomBridge
                 NavSelectedVisualField?.SetValue(nav, highlightGo);
             }
 
-            navGroup.AddNavigatable(nav);
+            if (navGroup.Navigatables == null || !navGroup.Navigatables.Contains(nav))
+            {
+                navGroup.AddNavigatable(nav);
+            }
         }
     }
 }

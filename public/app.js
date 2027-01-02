@@ -237,6 +237,7 @@
 
   const INST_ICON_MAP = {
     guitar: 'guitar',
+    sixFret: 'guitar6',
     bass: 'bass',
     drums: 'drums',
     vocals: 'vocals',
@@ -245,14 +246,20 @@
     FiveFretBass: 'bass',
     FiveFretRhythm: 'rhythm',
     FiveFretCoopGuitar: 'guitarCoop',
+    SixFretGuitar: 'guitar6',
+    SixFretBass: 'bass6',
+    SixFretRhythm: 'rhythm6',
+    SixFretCoopGuitar: 'coop6',
     FourLaneDrums: 'drums',
     ProDrums: 'realDrums',
     FiveLaneDrums: 'ghDrums',
     EliteDrums: 'eliteDrums',
     Vocals: 'vocals',
+    PartyVocals: 'twoVocals',
     Harmony: 'harmVocals',
     Keys: 'keys',
     ProKeys: 'realKeys',
+    SixLaneKeys: 'keys6',
   };
 
   const MODIFIER_ICONS = new Set([
@@ -277,6 +284,7 @@
     if (!inst) return '';
     const map = [
       ['guitar', 'Guitar'],
+      ['sixFret', '6-Fret'],
       ['bass', 'Bass'],
       ['drums', 'Drums'],
       ['vocals', 'Vocals'],
@@ -506,6 +514,7 @@
     if (diffLabel) {
       const labelMap = {
         guitar: 'Difficulty (Guitar)',
+        sixFret: 'Difficulty (6-Fret)',
         bass: 'Difficulty (Bass)',
         drums: 'Difficulty (Drums)',
         vocals: 'Difficulty (Vocals)',
@@ -616,7 +625,7 @@
   async function loadYargLibrary({ reset = true } = {}) {
     if (!latestState?.yarg?.connected) {
       $('yargLibResults').innerHTML =
-        '<div class="empty">YARG Clone is not connected yet. Launch it on the PC to browse and select songs.</div>';
+        '<div class="empty">YARG Party Mode is not connected yet. Launch it on the PC to browse and select songs.</div>';
       $('yargLibMoreBtn').classList.add('hidden');
       $('yargLibCountLabel').textContent = '';
       return;
@@ -765,6 +774,7 @@
     const labelMap = {
       band: 'Band',
       guitar: 'Guitar',
+      sixFret: '6-Fret',
       bass: 'Bass',
       drums: 'Drums',
       vocals: 'Vocals',
@@ -847,10 +857,15 @@
     $('yargRescanBtn').disabled = !y.connected || Boolean(y.rescanning) || y.scene !== 'Menu';
 
     if (y.connected) {
+      const demoLabel = y.demoMode && y.demoMode !== 'off'
+        ? `Demo Mode (${y.demoMode === 'manual' ? 'Manual' : 'Auto'})`
+        : '';
       const modeText = y.rescanning
         ? 'Scanning songs...'
         : y.loading
         ? 'Loading...'
+        : demoLabel
+        ? (y.currentSong ? `${demoLabel}: ${y.currentSong.artist} - ${y.currentSong.name}` : demoLabel)
         : y.scene === 'Gameplay' && y.currentSong
         ? `Playing: ${y.currentSong.artist} - ${y.currentSong.name}`
         : `Ready • ${y.topMenu || y.scene}`;
@@ -924,7 +939,7 @@
 
     if (!setlist.length) {
       $('setlistItems').innerHTML =
-        `<div class="empty" style="padding:16px;">${y.connected ? 'No songs in the live setlist yet. Search below to add songs!' : 'Connect YARG Clone to build a live setlist.'}</div>`;
+        `<div class="empty" style="padding:16px;">${y.connected ? 'No songs in the live setlist yet. Search below to add songs!' : 'Connect YARG Party Mode to build a live setlist.'}</div>`;
     } else {
       $('setlistItems').innerHTML = setlist.map((s, idx) => {
         const canRemove = isHost || (s.ownerKey && s.ownerKey === myOwnerKey);
@@ -951,7 +966,7 @@
     const playlists = y.playlists || [];
     $('newPlaylistBtn').disabled = !y.connected;
     if (!y.connected) {
-      $('playlistsArea').innerHTML = '<div class="empty" style="width:100%;padding:12px;">Connect YARG Clone to see saved playlists.</div>';
+      $('playlistsArea').innerHTML = '<div class="empty" style="width:100%;padding:12px;">Connect YARG Party Mode to see saved playlists.</div>';
     } else if (!playlists.length) {
       $('playlistsArea').innerHTML = '<div class="empty" style="width:100%;padding:12px;">No saved playlists yet.</div>';
     } else {
@@ -1737,6 +1752,12 @@
       ['FiveFretRhythm', 'Rhythm'],
       ['FiveFretCoopGuitar', 'Co-op Guitar'],
     ],
+    sixFret: [
+      ['SixFretGuitar', '6-Fret Guitar'],
+      ['SixFretBass', '6-Fret Bass'],
+      ['SixFretRhythm', '6-Fret Rhythm'],
+      ['SixFretCoopGuitar', '6-Fret Co-op'],
+    ],
     drums: [
       ['ProDrums', 'Pro Drums'],
       ['FourLaneDrums', '4-Lane Drums'],
@@ -1745,16 +1766,27 @@
     ],
     vocals: [
       ['Vocals', 'Lead Vocals'],
+      ['PartyVocals', 'Party Vocals'],
       ['Harmony', 'Harmony'],
     ],
     keys: [
       ['Keys', '5-Lane Keys'],
       ['ProKeys', 'Pro Keys'],
+      ['SixLaneKeys', '6-Lane Keys'],
     ],
   };
 
   const FAMILY_MODIFIERS = {
     guitar: [
+      ['AllStrums', 'All Strums'],
+      ['AllHopos', 'All HOPOs'],
+      ['AllTaps', 'All Taps'],
+      ['HoposToTaps', 'HOPOs to Taps'],
+      ['TapsToHopos', 'Taps to HOPOs'],
+      ['NoteShuffle', 'Note Shuffle'],
+      ['OpensToGreens', 'Opens to Greens'],
+    ],
+    sixFret: [
       ['AllStrums', 'All Strums'],
       ['AllHopos', 'All HOPOs'],
       ['AllTaps', 'All Taps'],
@@ -1783,14 +1815,20 @@
     FiveFretBass: 'Bass',
     FiveFretRhythm: 'Rhythm',
     FiveFretCoopGuitar: 'Co-op',
+    SixFretGuitar: '6-Fret Guitar',
+    SixFretBass: '6-Fret Bass',
+    SixFretRhythm: '6-Fret Rhythm',
+    SixFretCoopGuitar: '6-Fret Co-op',
     ProDrums: 'Pro Drums',
     FourLaneDrums: 'Drums',
     FiveLaneDrums: '5-Lane Drums',
     EliteDrums: 'Elite Drums',
     Vocals: 'Vocals',
+    PartyVocals: 'Party Vocals',
     Harmony: 'Harmony',
     Keys: 'Keys',
     ProKeys: 'Pro Keys',
+    SixLaneKeys: '6-Lane Keys',
   };
 
   function fmtRelativeTime(ms) {
@@ -1819,9 +1857,17 @@
     return html;
   }
 
+  function normalizeSpActivationValue(val) {
+    const raw = String(val || '').trim();
+    if (raw === 'AllNotes') return 'AllNotes';
+    if (raw === 'Freestyle' || raw === 'RightmostLane' || raw === 'RightmostNote') return 'RightmostNote';
+    return 'RightmostNote';
+  }
+
   function defaultFamilyPrefs(family) {
     const defaults = {
       guitar: 'FiveFretGuitar',
+      sixFret: 'SixFretGuitar',
       drums: 'ProDrums',
       vocals: 'Vocals',
       keys: 'Keys',
@@ -1833,9 +1879,10 @@
       highwayLength: 1.0,
       leftyFlip: false,
       modifiers: [],
-      starPowerActivation: 'Freestyle',
+      starPowerActivation: 'RightmostNote',
       openLaneDisplay: 'IfChartContainsOpens',
       rangeEnabled: true,
+      proKeysChordNames: false,
       useCymbalModels: true,
       splitProTomsAndCymbals: false,
       swapSnareAndHiHat: false,
@@ -1846,7 +1893,7 @@
 
   function canonicalizePrefs(raw) {
     const out = {};
-    for (const fam of ['guitar', 'drums', 'vocals', 'keys']) {
+    for (const fam of ['guitar', 'sixFret', 'drums', 'vocals', 'keys']) {
       const d = defaultFamilyPrefs(fam);
       const src = raw?.[fam] || {};
       const mods = Array.isArray(src.modifiers) ? [...new Set(src.modifiers.map(String))].sort() : [];
@@ -1857,9 +1904,10 @@
         highwayLength: Math.round(Number(src.highwayLength ?? d.highwayLength) * 100) / 100,
         leftyFlip: Boolean(src.leftyFlip),
         modifiers: mods,
-        starPowerActivation: src.starPowerActivation || d.starPowerActivation,
+        starPowerActivation: normalizeSpActivationValue(src.starPowerActivation || d.starPowerActivation),
         openLaneDisplay: src.openLaneDisplay || d.openLaneDisplay,
         rangeEnabled: src.rangeEnabled !== false,
+        proKeysChordNames: Boolean(src.proKeysChordNames),
         useCymbalModels: src.useCymbalModels !== false,
         splitProTomsAndCymbals: Boolean(src.splitProTomsAndCymbals),
         swapSnareAndHiHat: Boolean(src.swapSnareAndHiHat),
@@ -2033,9 +2081,10 @@
     const activeDiffBtn = document.querySelector('#prefDifficultyPicker .diff-btn.active');
     f.difficulty = normalizeDifficultyValue(activeDiffBtn?.dataset?.diff || f.difficulty || 'Medium');
     f.leftyFlip = $('prefLeftyFlip').checked;
-    f.starPowerActivation = $('prefSpActivation').value;
+    f.starPowerActivation = normalizeSpActivationValue($('prefSpActivation').value);
     f.openLaneDisplay = $('prefOpenLane').value;
     f.rangeEnabled = $('prefRangeEnabled').checked;
+    f.proKeysChordNames = $('prefProKeysChordNames').checked;
     f.useCymbalModels = $('prefUseCymbalModels').checked;
     f.splitProTomsAndCymbals = $('prefSplitProToms').checked;
     f.swapSnareAndHiHat = $('prefSwapSnareHiHat').checked;
@@ -2080,7 +2129,12 @@
   function renderPrefsForm() {
     if (!draftPrefs) return;
     document.querySelectorAll('#prefFamilyTabs .pref-family-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.family === activePrefFamily);
+      const active = btn.dataset.family === activePrefFamily;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+      if (active) {
+        try { btn.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch {}
+      }
     });
 
     const p = draftPrefs[activePrefFamily];
@@ -2098,8 +2152,9 @@
       btn.classList.toggle('active', btn.dataset.diff === normalizedDiff);
     });
 
-    // Context-aware visibility matching YARG GameModeExtensions.PossibleProfileSettings
-    const isGuitar = activePrefFamily === 'guitar';
+    // Context-aware visibility matching YARG v0.16 GameModeExtensions.PossibleProfileSettings
+    const isGuitar = activePrefFamily === 'guitar' || activePrefFamily === 'sixFret';
+    const isFiveFret = activePrefFamily === 'guitar';
     const isDrums = activePrefFamily === 'drums';
     const isVocals = activePrefFamily === 'vocals';
     const isKeys = activePrefFamily === 'keys';
@@ -2108,20 +2163,22 @@
     $('prefLeftyFlipRow').classList.toggle('hidden', isVocals || isKeys);
     $('prefHighwayLengthGroup').classList.toggle('hidden', isVocals);
     $('prefRangeEnabledRow').classList.toggle('hidden', !(isGuitar || isKeys));
-    $('prefOpenLaneGroup').classList.toggle('hidden', !isKeys);
+    $('prefOpenLaneGroup').classList.toggle('hidden', !(isFiveFret || isKeys));
+    $('prefProKeysChordNamesRow').classList.toggle('hidden', !isKeys);
     $('prefSpActivationGroup').classList.toggle('hidden', !isDrums);
     $('drumAdvancedSection').classList.toggle('hidden', !isDrums);
 
     $('prefLeftyFlip').checked = Boolean(p.leftyFlip);
-    $('prefSpActivation').value = p.starPowerActivation || 'Freestyle';
+    $('prefSpActivation').value = normalizeSpActivationValue(p.starPowerActivation);
     $('prefOpenLane').value = p.openLaneDisplay || 'IfChartContainsOpens';
     $('prefRangeEnabled').checked = p.rangeEnabled !== false;
+    $('prefProKeysChordNames').checked = Boolean(p.proKeysChordNames);
     $('prefUseCymbalModels').checked = p.useCymbalModels !== false;
     $('prefSplitProToms').checked = Boolean(p.splitProTomsAndCymbals);
     $('prefSwapSnareHiHat').checked = Boolean(p.swapSnareAndHiHat);
     $('prefSwapCrashRide').checked = Boolean(p.swapCrashAndRide);
 
-    const famLabel = { guitar: 'Guitar', drums: 'Drums', vocals: 'Vocals', keys: 'Keys' }[activePrefFamily] || 'Family';
+    const famLabel = { guitar: 'Guitar', sixFret: '6-Fret', drums: 'Drums', vocals: 'Vocals', keys: 'Keys' }[activePrefFamily] || 'Family';
     $('resetFamilyPrefsBtn').textContent = `Reset ${famLabel} to Defaults`;
 
     updateStepperDisplays(p);
@@ -2307,7 +2364,7 @@
     updatePrefsDirtyUi();
   });
 
-  ['prefInstrument', 'prefLeftyFlip', 'prefSpActivation', 'prefOpenLane', 'prefRangeEnabled', 'prefUseCymbalModels', 'prefSplitProToms', 'prefSwapSnareHiHat', 'prefSwapCrashRide'].forEach((id) => {
+  ['prefInstrument', 'prefLeftyFlip', 'prefSpActivation', 'prefOpenLane', 'prefRangeEnabled', 'prefProKeysChordNames', 'prefUseCymbalModels', 'prefSplitProToms', 'prefSwapSnareHiHat', 'prefSwapCrashRide'].forEach((id) => {
     $(id).addEventListener('change', () => captureCurrentFamilyPrefs());
   });
 

@@ -11,8 +11,8 @@ from pathlib import Path
 
 from PIL import Image
 
-BASE_RAW = "https://raw.githubusercontent.com/YARC-Official/YARG/master"
-BASE_MEDIA = "https://media.githubusercontent.com/media/YARC-Official/YARG/master"
+BASE_RAW = "https://raw.githubusercontent.com/YARC-Official/YARG/v0.16.0.1"
+BASE_MEDIA = "https://media.githubusercontent.com/media/YARC-Official/YARG/v0.16.0.1"
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_YARG_DIR = ROOT / "YARG"
 OUT_ROOT = ROOT / "public" / "assets" / "yarg"
@@ -110,12 +110,13 @@ def main() -> int:
     check_non_empty_rgba(logo_img, "yarg-logo.png")
     print(f"Brand logo ready: {logo_dst} ({logo_img.width}x{logo_img.height})")
 
-    # 2. Instrument icons (all 16)
+    # 2. Instrument icons (all 21, including v0.16 6-fret & 6-lane keys)
     instruments = [
         "bass", "guitar", "drums", "keys",
         "realBass", "realGuitar", "realDrums", "realKeys",
         "vocals", "harmVocals", "ghDrums", "guitarCoop",
         "rhythm", "band", "eliteDrums", "twoVocals",
+        "guitar6", "bass6", "coop6", "rhythm6", "keys6",
     ]
     slice_sheet(
         "Assets/Art/Menu/Common/InstrumentIcons.png",

@@ -32,10 +32,8 @@ namespace YargRoomBridge
             typeof(MusicLibraryMenu).GetMethod("TrySelectCurrentSongPreferNaturalLocation", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly MethodInfo ExitPlaylistViewMethod =
             typeof(MusicLibraryMenu).GetMethod("ExitPlaylistView", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly MethodInfo StopPreviewAsyncMethod =
-            typeof(MusicLibraryMenu).GetMethod("StopPreviewAsync", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly MethodInfo RefreshAndReselect2Method =
-            typeof(MusicLibraryMenu).GetMethod("RefreshAndReselect", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(bool), typeof(bool) }, null);
+        private static readonly FieldInfo PreviewPlayerField =
+            typeof(MusicLibraryMenu).GetField("_previewPlayer", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo SidebarField =
             typeof(MusicLibraryMenu).GetField("_sidebar", BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -46,7 +44,6 @@ namespace YargRoomBridge
             public string OwnerKey;
         }
 
-        private static readonly List<HashWrapper> _pendingSetlist = new();
         private static readonly Dictionary<string, string> _requestedBy = new(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, string> _requestedByOwner = new(StringComparer.OrdinalIgnoreCase);
         private static readonly List<HighlightQueueEntry> _highlightQueue = new();
@@ -62,7 +59,6 @@ namespace YargRoomBridge
 
         public static int HighlightQueueCount => GetValidHighlightQueueCount();
 
-        private static bool _hasPendingSetlistOverride;
         private static bool _isRescanning;
         private static string _lastRescanError = "";
         private static GameStateFetcher.State _lastGameState;
@@ -74,21 +70,6 @@ namespace YargRoomBridge
 
         public static void TickMainThread()
         {
-            if (!_hasPendingSetlistOverride)
-            {
-                return;
-            }
-
-            var mlm = GetMusicLibraryMenu();
-            if (mlm != null && mlm.ShowPlaylist != null)
-            {
-                ApplyPendingToPlaylist(mlm.ShowPlaylist);
-                _hasPendingSetlistOverride = false;
-                if (mlm.gameObject.activeInHierarchy)
-                {
-                    SafeRefreshMusicLibrary(mlm, true);
-                }
-            }
         }
 
         public static async Task<object> HandleRequestAsync(
@@ -404,33 +385,7 @@ namespace YargRoomBridge
 
         private static List<HashWrapper> GetActiveSetlistHashes()
         {
-            var mlm = GetMusicLibraryMenu();
-            if (mlm != null && mlm.ShowPlaylist != null)
-            {
-                if (_hasPendingSetlistOverride)
-                {
-                    ApplyPendingToPlaylist(mlm.ShowPlaylist);
-                    _hasPendingSetlistOverride = false;
-                }
-                else
-                {
-                    SyncPendingFromPlaylist(mlm.ShowPlaylist);
-                }
-                return mlm.ShowPlaylist.SongHashes.ToList();
-            }
-            return _pendingSetlist.ToList();
-        }
-
-        private static void SyncPendingFromPlaylist(Playlist playlist)
-        {
-            _pendingSetlist.Clear();
-            _pendingSetlist.AddRange(playlist.SongHashes);
-        }
-
-        private static void ApplyPendingToPlaylist(Playlist playlist)
-        {
-            playlist.SongHashes.Clear();
-            playlist.SongHashes.AddRange(_pendingSetlist);
+            return Setlist.Playlist.SongHashes.ToList();
         }
 
         private static SongEntry FindSongByHash(string hashStr)
@@ -478,6 +433,32 @@ namespace YargRoomBridge
             throw new BridgeException(404, "Playlist not found");
         }
 
+        private static int GetSongSixFretIntensity(SongEntry song)
+        {
+            return Math.Max(
+                (int)song[Instrument.SixFretGuitar].Intensity,
+                Math.Max(
+                    (int)song[Instrument.SixFretBass].Intensity,
+                    Math.Max(
+                        (int)song[Instrument.SixFretRhythm].Intensity,
+                        Math.Max(
+                            (int)song[Instrument.SixFretCoopGuitar].Intensity,
+                            (int)song[Instrument.SixLaneKeys].Intensity
+                        )
+                    )
+                )
+            );
+        }
+
+        private static bool HasSixFretInstrument(SongEntry song)
+        {
+            return song.HasInstrument(Instrument.SixFretGuitar)
+                || song.HasInstrument(Instrument.SixFretBass)
+                || song.HasInstrument(Instrument.SixFretRhythm)
+                || song.HasInstrument(Instrument.SixFretCoopGuitar)
+                || song.HasInstrument(Instrument.SixLaneKeys);
+        }
+
         private static int GetSongDrumsIntensity(SongEntry song)
         {
             return Math.Max(
@@ -501,6 +482,7 @@ namespace YargRoomBridge
             return instNorm switch
             {
                 "g" or "guitar" => (int)song[Instrument.FiveFretGuitar].Intensity,
+                "6f" or "6fret" or "sixfret" or "ghl" => GetSongSixFretIntensity(song),
                 "b" or "bass" => (int)song[Instrument.FiveFretBass].Intensity,
                 "d" or "drums" => GetSongDrumsIntensity(song),
                 "v" or "vocals" => GetSongVocalsIntensity(song),
@@ -516,6 +498,7 @@ namespace YargRoomBridge
             string requestedBy = _requestedBy.TryGetValue(hash, out var rb) ? rb : "";
             string ownerKey = _requestedByOwner.TryGetValue(hash, out var ok) ? ok : "";
             int year = song.YearAsNumber > 0 ? song.YearAsNumber : 0;
+            bool hasSixFret = HasSixFretInstrument(song);
             return new
             {
                 hash,
@@ -538,6 +521,7 @@ namespace YargRoomBridge
                 {
                     band = (int)song.BandDifficulty,
                     guitar = (int)song[Instrument.FiveFretGuitar].Intensity,
+                    sixFret = GetSongSixFretIntensity(song),
                     bass = (int)song[Instrument.FiveFretBass].Intensity,
                     drums = GetSongDrumsIntensity(song),
                     vocals = GetSongVocalsIntensity(song),
@@ -546,11 +530,13 @@ namespace YargRoomBridge
                 instruments = new
                 {
                     guitar = song.HasInstrument(Instrument.FiveFretGuitar),
+                    sixFret = hasSixFret,
                     bass = song.HasInstrument(Instrument.FiveFretBass),
                     drums = song.HasInstrument(Instrument.FourLaneDrums) || song.HasInstrument(Instrument.ProDrums) || song.HasInstrument(Instrument.FiveLaneDrums),
                     vocals = song.HasInstrument(Instrument.Vocals) || song.HasInstrument(Instrument.Harmony),
                     keys = song.HasInstrument(Instrument.Keys) || song.HasInstrument(Instrument.ProKeys),
                 },
+                hasSixFret,
                 hasHarmony = song.HasInstrument(Instrument.Harmony),
                 hasProDrums = song.HasInstrument(Instrument.ProDrums),
                 hasProKeys = song.HasInstrument(Instrument.ProKeys),
@@ -618,15 +604,21 @@ namespace YargRoomBridge
                     var acct = PartySettingsManager.AccountsModeEnabled ? PartyAccountManager.GetAssignedAccount(p) : null;
                     string slotName = PartyAccountManager.GetSlotBaselineName(p);
                     string displayName = PartySettingsManager.AccountsModeEnabled ? PartyAccountManager.GetDisplayName(p) : (p.Profile?.Name ?? "Player");
+                    bool isGuestProfile = PlayerContainer.IsGuestProfile(p.Profile);
+                    string instName = p.Profile?.CurrentInstrument.ToString() ?? "";
+                    string vocalChart = p.Profile?.CurrentInstrument == Instrument.PartyVocals
+                        ? p.Profile.PartyVocalsChartPreference.ToString()
+                        : "";
                     players.Add(new
                     {
                         name = displayName,
                         slotName,
                         accountId = acct != null ? acct.Id.ToString() : "",
                         accountName = acct != null ? acct.DisplayName : "",
-                        isGuest = PartySettingsManager.AccountsModeEnabled && !(p.Profile?.IsBot ?? false) && acct == null,
+                        isGuest = (PartySettingsManager.AccountsModeEnabled && !(p.Profile?.IsBot ?? false) && acct == null) || isGuestProfile,
                         isHost = HostControlManager.IsEnabled && HostControlManager.IsCurrentHost(p),
-                        instrument = p.Profile?.CurrentInstrument.ToString() ?? "",
+                        instrument = instName,
+                        vocalChart,
                         difficulty = p.Profile?.CurrentDifficulty.ToString() ?? "",
                         isBot = p.Profile?.IsBot ?? false
                     });
@@ -635,7 +627,7 @@ namespace YargRoomBridge
             catch { }
 
             SongEntry currentSong = _lastGameState.SongEntry ?? GlobalVariables.State.CurrentSong;
-            var showSongs = GlobalVariables.State.ShowSongs ?? new List<SongEntry>();
+            var showSongs = Setlist.ResolveSongs();
 
             var playlists = new List<object>();
             if (PlaylistContainer.FavoritesPlaylist != null)
@@ -650,7 +642,7 @@ namespace YargRoomBridge
             return new
             {
                 connected = true,
-                version = GlobalVariables.Instance != null ? GlobalVariables.Instance.CurrentVersion : "v0.15",
+                version = GlobalVariables.Instance != null ? GlobalVariables.Instance.CurrentVersion : "v0.16",
                 scene = scene.ToString(),
                 topMenu = scene == SceneIndex.Menu ? GetTopMenu().ToString() : "None",
                 demoMode = DemoModeManager.ModeName,
@@ -662,8 +654,8 @@ namespace YargRoomBridge
                 playerCount = players.Count,
                 players,
                 currentSong = currentSong != null ? SerializeSong(currentSong, setlistSet) : null,
-                playingAShow = GlobalVariables.State.PlayingAShow,
-                showIndex = GlobalVariables.State.ShowIndex,
+                playingAShow = Setlist.IsPlaying,
+                showIndex = Setlist.Index,
                 showSongs = showSongs.Select(s => SerializeSong(s, setlistSet)).ToList(),
                 setlist = SerializeHashes(setlistHashes, setlistSet),
                 highlightQueue = SerializeHighlightQueue(setlistSet),
@@ -1154,6 +1146,7 @@ namespace YargRoomBridge
             return instNorm switch
             {
                 "g" or "guitar" => song.HasInstrument(Instrument.FiveFretGuitar),
+                "6f" or "6fret" or "sixfret" or "ghl" => HasSixFretInstrument(song),
                 "b" or "bass" => song.HasInstrument(Instrument.FiveFretBass),
                 "d" or "drums" => song.HasInstrument(Instrument.FourLaneDrums) || song.HasInstrument(Instrument.ProDrums) || song.HasInstrument(Instrument.FiveLaneDrums),
                 "v" or "vocals" => song.HasInstrument(Instrument.Vocals) || song.HasInstrument(Instrument.Harmony),
@@ -1169,7 +1162,7 @@ namespace YargRoomBridge
             {
                 if (rebuildNav)
                 {
-                    mlm.SetNavigationScheme(true);
+                    mlm.SetNavigationScheme();
                 }
                 if (mlm.MenuState == MenuState.Show || mlm.MenuState == MenuState.PlaylistSelect || mlm.MenuState == MenuState.Playlist)
                 {
@@ -1200,25 +1193,15 @@ namespace YargRoomBridge
             string h = song.Hash.ToString();
             bool added = false;
 
-            var mlm = GetMusicLibraryMenu();
-            if (mlm != null && mlm.ShowPlaylist != null)
+            if (!Setlist.Playlist.ContainsSong(song))
             {
-                if (!mlm.ShowPlaylist.ContainsSong(song))
-                {
-                    mlm.ShowPlaylist.AddSong(song);
-                    added = true;
-                }
-                SyncPendingFromPlaylist(mlm.ShowPlaylist);
-                SafeRefreshMusicLibrary(mlm, mlm.ShowPlaylist.Count == 1);
+                Setlist.Playlist.AddSong(song);
+                added = true;
             }
-            else
+            var mlm = GetMusicLibraryMenu();
+            if (mlm != null && mlm.gameObject.activeInHierarchy)
             {
-                if (!_pendingSetlist.Contains(song.Hash))
-                {
-                    _pendingSetlist.Add(song.Hash);
-                    added = true;
-                }
-                _hasPendingSetlistOverride = true;
+                SafeRefreshMusicLibrary(mlm, Setlist.Playlist.Count == 1);
             }
 
             if (added || !_requestedByOwner.ContainsKey(h))
@@ -1251,17 +1234,11 @@ namespace YargRoomBridge
             _requestedBy.Remove(h);
             _requestedByOwner.Remove(h);
 
+            Setlist.Playlist.RemoveSong(song);
             var mlm = GetMusicLibraryMenu();
-            if (mlm != null && mlm.ShowPlaylist != null)
+            if (mlm != null && mlm.gameObject.activeInHierarchy)
             {
-                mlm.ShowPlaylist.RemoveSong(song);
-                SyncPendingFromPlaylist(mlm.ShowPlaylist);
-                SafeRefreshMusicLibrary(mlm, mlm.ShowPlaylist.Count == 0);
-            }
-            else
-            {
-                _pendingSetlist.Remove(song.Hash);
-                _hasPendingSetlistOverride = true;
+                SafeRefreshMusicLibrary(mlm, Setlist.Playlist.Count == 0);
             }
 
             var hashes = GetActiveSetlistHashes();
@@ -1271,46 +1248,21 @@ namespace YargRoomBridge
 
         internal static int GetActiveSetlistCount()
         {
-            var mlm = GetMusicLibraryMenu();
-            if (mlm != null && mlm.ShowPlaylist != null)
-            {
-                return mlm.ShowPlaylist.Count;
-            }
-            return _pendingSetlist.Count;
+            return Setlist.Playlist.Count;
         }
 
         internal static List<(SongEntry Song, string RequestedBy)> GetActiveSetlistEntries()
         {
             var result = new List<(SongEntry Song, string RequestedBy)>();
-            var mlm = GetMusicLibraryMenu();
-            if (mlm != null && mlm.ShowPlaylist != null)
+            var list = Setlist.ResolveSongs();
+            if (list != null)
             {
-                var list = mlm.ShowPlaylist.ToList();
-                if (list != null)
+                foreach (var song in list)
                 {
-                    foreach (var song in list)
-                    {
-                        if (song == null) continue;
-                        string h = song.Hash.ToString();
-                        _requestedBy.TryGetValue(h, out var req);
-                        result.Add((song, req ?? ""));
-                    }
-                }
-                return result;
-            }
-
-            foreach (var hash in _pendingSetlist)
-            {
-                try
-                {
-                    var song = SongContainer.SongsByHash.TryGetValue(hash, out var list) && list != null && list.Count > 0 ? list[0] : null;
                     if (song == null) continue;
-                    string h = hash.ToString();
+                    string h = song.Hash.ToString();
                     _requestedBy.TryGetValue(h, out var req);
                     result.Add((song, req ?? ""));
-                }
-                catch
-                {
                 }
             }
             return result;
@@ -1323,17 +1275,11 @@ namespace YargRoomBridge
             _requestedBy.Remove(h);
             _requestedByOwner.Remove(h);
 
+            Setlist.Playlist.RemoveSong(song);
             var mlm = GetMusicLibraryMenu();
-            if (mlm != null && mlm.ShowPlaylist != null)
+            if (mlm != null && mlm.gameObject.activeInHierarchy)
             {
-                mlm.ShowPlaylist.RemoveSong(song);
-                SyncPendingFromPlaylist(mlm.ShowPlaylist);
-                SafeRefreshMusicLibrary(mlm, mlm.ShowPlaylist.Count == 0);
-            }
-            else
-            {
-                _pendingSetlist.Remove(song.Hash);
-                _hasPendingSetlistOverride = true;
+                SafeRefreshMusicLibrary(mlm, Setlist.Playlist.Count == 0);
             }
 
             PartyOverlayManager.ShowNotification($"Removed: {song.Name.Original}", "info");
@@ -1350,44 +1296,13 @@ namespace YargRoomBridge
                 throw new BridgeException(400, "direction must be 'up' or 'down'");
             }
 
+            if (up) Setlist.Playlist.MoveSongUp(song);
+            else Setlist.Playlist.MoveSongDown(song);
+
             var mlm = GetMusicLibraryMenu();
-            if (mlm != null && mlm.ShowPlaylist != null)
+            if (mlm != null && mlm.gameObject.activeInHierarchy)
             {
-                if (mlm.ShowPlaylist.Ephemeral)
-                {
-                    // Avoid YARG's Playlist.MoveSongUp/Down saving an ephemeral "Setlist.<id>.json" file to disk
-                    int idx = mlm.ShowPlaylist.SongHashes.IndexOf(song.Hash);
-                    if (up && idx > 0)
-                    {
-                        (mlm.ShowPlaylist.SongHashes[idx - 1], mlm.ShowPlaylist.SongHashes[idx]) =
-                            (mlm.ShowPlaylist.SongHashes[idx], mlm.ShowPlaylist.SongHashes[idx - 1]);
-                    }
-                    else if (down && idx >= 0 && idx < mlm.ShowPlaylist.SongHashes.Count - 1)
-                    {
-                        (mlm.ShowPlaylist.SongHashes[idx + 1], mlm.ShowPlaylist.SongHashes[idx]) =
-                            (mlm.ShowPlaylist.SongHashes[idx], mlm.ShowPlaylist.SongHashes[idx + 1]);
-                    }
-                }
-                else
-                {
-                    if (up) mlm.ShowPlaylist.MoveSongUp(song);
-                    else mlm.ShowPlaylist.MoveSongDown(song);
-                }
-                SyncPendingFromPlaylist(mlm.ShowPlaylist);
                 SafeRefreshMusicLibrary(mlm, false);
-            }
-            else
-            {
-                int idx = _pendingSetlist.IndexOf(song.Hash);
-                if (up && idx > 0)
-                {
-                    (_pendingSetlist[idx - 1], _pendingSetlist[idx]) = (_pendingSetlist[idx], _pendingSetlist[idx - 1]);
-                }
-                else if (down && idx >= 0 && idx < _pendingSetlist.Count - 1)
-                {
-                    (_pendingSetlist[idx + 1], _pendingSetlist[idx]) = (_pendingSetlist[idx], _pendingSetlist[idx + 1]);
-                }
-                _hasPendingSetlistOverride = true;
             }
 
             var hashes = GetActiveSetlistHashes();
@@ -1399,17 +1314,11 @@ namespace YargRoomBridge
         {
             _requestedBy.Clear();
             _requestedByOwner.Clear();
+            Setlist.Playlist.Clear();
             var mlm = GetMusicLibraryMenu();
-            if (mlm != null && mlm.ShowPlaylist != null)
+            if (mlm != null && mlm.gameObject.activeInHierarchy)
             {
-                mlm.ShowPlaylist.Clear();
-                SyncPendingFromPlaylist(mlm.ShowPlaylist);
                 SafeRefreshMusicLibrary(mlm, true);
-            }
-            else
-            {
-                _pendingSetlist.Clear();
-                _hasPendingSetlistOverride = true;
             }
             SafeToast("Party Setlist cleared", info: true);
             return new { ok = true, setlist = new List<object>() };
@@ -1466,48 +1375,35 @@ namespace YargRoomBridge
                 throw new BridgeException(409, "No player connected in YARG. Connect a profile/controller first!");
             }
 
-            var mlm = GetMusicLibraryMenu();
-            if (mlm == null)
-            {
-                throw new BridgeException(409, "MusicLibraryMenu is not available right now.");
-            }
+            // CRITICAL (v0.16): MusicLibraryMenu.OnEnable() calls Setlist.EndShow(),
+            // so ensure MusicLibrary is on the stack BEFORE calling Setlist.TryStart().
+            EnsureMenuStackForMusicLibrary();
 
             if (!string.IsNullOrWhiteSpace(playlistId))
             {
                 var p = FindPlaylistById(playlistId);
-                mlm.ShowPlaylist.Clear();
+                Setlist.Playlist.Clear();
                 foreach (var s in p.ToList())
                 {
-                    mlm.ShowPlaylist.AddSong(s);
+                    Setlist.Playlist.AddSong(s);
                 }
-                SyncPendingFromPlaylist(mlm.ShowPlaylist);
-            }
-            else if (_hasPendingSetlistOverride)
-            {
-                ApplyPendingToPlaylist(mlm.ShowPlaylist);
-                _hasPendingSetlistOverride = false;
             }
 
-            var songs = mlm.ShowPlaylist.ToList();
-            if (songs.Count == 0)
+            if (!Setlist.TryStart(out var firstSong))
             {
                 throw new BridgeException(409, "Setlist is empty. Add songs first!");
             }
 
-            EnsureMenuStackForMusicLibrary();
-
+            var count = Setlist.ResolveSongs().Count;
             MusicLibraryMenu.ResetMainLibraryIndex();
             MusicLibraryMenu.SetReload(MusicLibraryReloadState.Partial);
 
             GlobalVariables.State.IsPractice = false;
-            GlobalVariables.State.PlayingAShow = true;
-            GlobalVariables.State.ShowSongs = songs;
-            GlobalVariables.State.CurrentSong = songs[0];
-            GlobalVariables.State.ShowIndex = 0;
+            GlobalVariables.State.SetPlaybackSong(firstSong);
 
             MenuManager.Instance.PushMenu(MenuManager.Menu.DifficultySelect, true);
-            SafeToast($"Starting Setlist ({songs.Count} song{(songs.Count == 1 ? "" : "s")})!");
-            return new { ok = true, count = songs.Count, firstSong = SerializeSong(songs[0]) };
+            SafeToast($"Starting Setlist ({count} song{(count == 1 ? "" : "s")})!");
+            return new { ok = true, count, firstSong = SerializeSong(firstSong) };
         }
 
         private static object SelectSong(string hashStr, string mode)
@@ -1524,16 +1420,13 @@ namespace YargRoomBridge
                 }
 
                 EnsureMenuStackForMusicLibrary();
+                Setlist.EndShow();
 
                 MusicLibraryMenu.ResetMainLibraryIndex();
                 MusicLibraryMenu.SetReload(MusicLibraryReloadState.Partial);
 
                 GlobalVariables.State.IsPractice = false;
-                GlobalVariables.State.CurrentSong = song;
-                GlobalVariables.State.ShowSongs.Clear();
-                GlobalVariables.State.ShowSongs.Add(song);
-                GlobalVariables.State.PlayingAShow = false;
-                GlobalVariables.State.ShowIndex = 0;
+                GlobalVariables.State.SetPlaybackSong(song);
 
                 MenuManager.Instance.PushMenu(MenuManager.Menu.DifficultySelect, true);
                 SafeToast($"Selected: {song.Artist.Original} - {song.Name.Original}");
@@ -1794,25 +1687,15 @@ namespace YargRoomBridge
                 throw new BridgeException(409, $"Playlist '{playlist.Name}' is empty.");
             }
 
-            var mlm = GetMusicLibraryMenu();
-            if (mlm != null && mlm.ShowPlaylist != null)
+            if (replace) Setlist.Playlist.Clear();
+            foreach (var s in songs)
             {
-                if (replace) mlm.ShowPlaylist.Clear();
-                foreach (var s in songs)
-                {
-                    mlm.ShowPlaylist.AddSong(s);
-                }
-                SyncPendingFromPlaylist(mlm.ShowPlaylist);
-                SafeRefreshMusicLibrary(mlm, true);
+                Setlist.Playlist.AddSong(s);
             }
-            else
+            var mlm = GetMusicLibraryMenu();
+            if (mlm != null && mlm.gameObject.activeInHierarchy)
             {
-                if (replace) _pendingSetlist.Clear();
-                foreach (var s in songs)
-                {
-                    if (!_pendingSetlist.Contains(s.Hash)) _pendingSetlist.Add(s.Hash);
-                }
-                _hasPendingSetlistOverride = true;
+                SafeRefreshMusicLibrary(mlm, true);
             }
 
             if (start)
@@ -1954,18 +1837,32 @@ namespace YargRoomBridge
             try
             {
                 var mlm = GetMusicLibraryMenu();
-                if (mlm != null && mlm.gameObject.activeInHierarchy && StopPreviewAsyncMethod != null)
+                if (mlm != null && mlm.gameObject.activeInHierarchy && PreviewPlayerField?.GetValue(mlm) is object previewPlayer)
                 {
                     try
                     {
-                        if (StopPreviewAsyncMethod.Invoke(mlm, new object[] { false }) is Task stopTask)
+                        var stopMethod = previewPlayer.GetType().GetMethod("StopPreview", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        if (stopMethod != null)
                         {
-                            await stopTask;
+                            var res = stopMethod.Invoke(previewPlayer, null);
+                            if (res is UniTask ut)
+                            {
+                                await ut;
+                            }
+                            else if (res is Task stopTask)
+                            {
+                                await stopTask;
+                            }
                         }
                     }
                     catch
                     {
                     }
+                }
+
+                if (mlm != null && mlm.gameObject.activeInHierarchy)
+                {
+                    mlm.SetSidebarDifficultiesVisible(false);
                 }
 
                 using (var context = new LoadingContext())
@@ -1985,14 +1882,8 @@ namespace YargRoomBridge
                 {
                     try
                     {
-                        if (RefreshAndReselect2Method != null)
-                        {
-                            RefreshAndReselect2Method.Invoke(mlm, new object[] { false, false });
-                        }
-                        else
-                        {
-                            mlm.Refresh();
-                        }
+                        mlm.RefreshAndReselect(false, false, true);
+                        mlm.SetSidebarDifficultiesVisible(true);
 
                         if (SidebarField?.GetValue(mlm) is Component sidebarComp && sidebarComp != null)
                         {

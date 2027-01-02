@@ -17,37 +17,37 @@ namespace YargRoomBridge
             DeviceMenuManager.RefreshLocalizedTexts(__instance.gameObject);
         }
 
-        [HarmonyPatch(typeof(ProfileListMenu), "OnEnable")]
+        [HarmonyPatch(typeof(ProfilesMenu), "OnEnable")]
         [HarmonyPrefix]
-        private static void ProfileListMenu_OnEnable_Prefix(ProfileListMenu __instance)
+        private static void ProfilesMenu_OnEnable_Prefix(ProfilesMenu __instance)
         {
-            DeviceMenuManager.OnProfileListEnablePrefix(__instance);
+            DeviceMenuManager.OnProfilesMenuEnablePrefix(__instance);
         }
 
-        [HarmonyPatch(typeof(ProfileListMenu), "OnEnable")]
+        [HarmonyPatch(typeof(ProfilesMenu), "OnEnable")]
         [HarmonyPostfix]
-        private static void ProfileListMenu_OnEnable_Postfix(ProfileListMenu __instance)
+        private static void ProfilesMenu_OnEnable_Postfix(ProfilesMenu __instance)
         {
-            DeviceMenuManager.OnProfileListEnablePostfix(__instance);
+            DeviceMenuManager.OnProfilesMenuEnablePostfix(__instance);
         }
 
-        [HarmonyPatch(typeof(ProfileListMenu), "OnDisable")]
+        [HarmonyPatch(typeof(ProfilesMenu), "OnDisable")]
         [HarmonyPostfix]
-        private static void ProfileListMenu_OnDisable_Postfix(ProfileListMenu __instance)
+        private static void ProfilesMenu_OnDisable_Postfix(ProfilesMenu __instance)
         {
-            DeviceMenuManager.OnProfileListDisablePostfix(__instance);
+            DeviceMenuManager.OnProfilesMenuDisablePostfix(__instance);
         }
 
-        [HarmonyPatch(typeof(ProfileListMenu), nameof(ProfileListMenu.RefreshList))]
+        [HarmonyPatch(typeof(ProfilesMenu), nameof(ProfilesMenu.RefreshProfileList))]
         [HarmonyPostfix]
-        private static void ProfileListMenu_RefreshList_Postfix(ProfileListMenu __instance)
+        private static void ProfilesMenu_RefreshProfileList_Postfix(ProfilesMenu __instance)
         {
-            DeviceMenuManager.OnProfileListRefreshPostfix(__instance);
+            DeviceMenuManager.OnProfilesMenuRefreshPostfix(__instance);
         }
 
-        [HarmonyPatch(typeof(ProfileListMenu), nameof(ProfileListMenu.AddProfile))]
+        [HarmonyPatch(typeof(ProfilesMenu), nameof(ProfilesMenu.AddProfile))]
         [HarmonyPrefix]
-        private static bool ProfileListMenu_AddProfile_Prefix(ProfileListMenu __instance)
+        private static bool ProfilesMenu_AddProfile_Prefix(ProfilesMenu __instance)
         {
             return DeviceMenuManager.HandleAddDevicePrefix(__instance);
         }
@@ -59,46 +59,46 @@ namespace YargRoomBridge
             DeviceMenuManager.UpdateProfileViewDisplay(__instance, profile);
         }
 
-        [HarmonyPatch(typeof(ProfileSidebar), nameof(ProfileSidebar.UpdateSidebar))]
+        [HarmonyPatch(typeof(ProfileCenterPane), nameof(ProfileCenterPane.UpdateCenterPane))]
         [HarmonyPrefix]
-        private static void ProfileSidebar_UpdateSidebar_Prefix()
+        private static void ProfileCenterPane_UpdateCenterPane_Prefix()
         {
-            DeviceMenuManager.OnSidebarUpdatedPrefix();
+            DeviceMenuManager.OnCenterPaneUpdatedPrefix();
         }
 
-        [HarmonyPatch(typeof(ProfileSidebar), nameof(ProfileSidebar.UpdateSidebar))]
+        [HarmonyPatch(typeof(ProfileCenterPane), nameof(ProfileCenterPane.UpdateCenterPane))]
         [HarmonyPostfix]
-        private static void ProfileSidebar_UpdateSidebar_Postfix(ProfileSidebar __instance, YargProfile profile)
+        private static void ProfileCenterPane_UpdateCenterPane_Postfix(ProfileCenterPane __instance, YargProfile profile)
         {
-            DeviceMenuManager.OnSidebarUpdatedPostfix(__instance, profile);
+            DeviceMenuManager.OnCenterPaneUpdatedPostfix(__instance, profile);
         }
 
-        [HarmonyPatch(typeof(ProfileSidebar), "EnableSettingsForGameMode")]
+        [HarmonyPatch(typeof(ProfileCenterPane), "EnableSettingsForGameMode")]
         [HarmonyPostfix]
-        private static void ProfileSidebar_EnableSettingsForGameMode_Postfix(ProfileSidebar __instance)
+        private static void ProfileCenterPane_EnableSettingsForGameMode_Postfix(ProfileCenterPane __instance)
         {
-            DeviceMenuManager.OnSidebarEnableSettingsPostfix(__instance);
+            DeviceMenuManager.OnCenterPaneEnableSettingsPostfix(__instance);
         }
 
-        [HarmonyPatch(typeof(ProfileSidebar), nameof(ProfileSidebar.SetNameEditMode))]
+        [HarmonyPatch(typeof(ProfileCenterPane), nameof(ProfileCenterPane.SetNameEditMode))]
         [HarmonyPostfix]
-        private static void ProfileSidebar_SetNameEditMode_Postfix(ProfileSidebar __instance, bool editing)
+        private static void ProfileCenterPane_SetNameEditMode_Postfix(ProfileCenterPane __instance, bool editing)
         {
-            DeviceMenuManager.OnSidebarNameEditModePostfix(__instance, editing);
+            DeviceMenuManager.OnCenterPaneNameEditModePostfix(__instance, editing);
         }
 
-        [HarmonyPatch(typeof(ProfileSidebar), nameof(ProfileSidebar.ChangeGameMode))]
+        [HarmonyPatch(typeof(ProfileCenterPane), nameof(ProfileCenterPane.ChangeGameMode))]
         [HarmonyPostfix]
-        private static void ProfileSidebar_ChangeGameMode_Postfix(ProfileSidebar __instance)
+        private static void ProfileCenterPane_ChangeGameMode_Postfix(ProfileCenterPane __instance)
         {
-            DeviceMenuManager.OnSidebarGameModeChangedPostfix(__instance);
+            DeviceMenuManager.OnCenterPaneGameModeChangedPostfix(__instance);
         }
 
-        [HarmonyPatch(typeof(ProfileSidebar), nameof(ProfileSidebar.ChangeInputCalibration))]
+        [HarmonyPatch(typeof(ProfileCenterPane), nameof(ProfileCenterPane.ChangeInputCalibration))]
         [HarmonyPostfix]
-        private static void ProfileSidebar_ChangeInputCalibration_Postfix(ProfileSidebar __instance)
+        private static void ProfileCenterPane_ChangeInputCalibration_Postfix(ProfileCenterPane __instance)
         {
-            DeviceMenuManager.OnSidebarCalibrationChangedPostfix(__instance);
+            DeviceMenuManager.OnCenterPaneCalibrationChangedPostfix(__instance);
         }
 
         [HarmonyPatch(typeof(ProfileInfoMenu), "OnEnable")]

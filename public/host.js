@@ -274,13 +274,17 @@
     updateSnippet();
 
     const y = state.yarg || {};
-    $('hostYargDot').className = 'dot ' + (y.connected ? (y.scene === 'Gameplay' ? 'busy' : 'ok') : 'err');
-    $('hostYargLabel').textContent = y.connected ? (y.scene || 'Connected') : 'Offline';
+    const demoActive = Boolean(y.demoMode && y.demoMode !== 'off');
+    $('hostYargDot').className = 'dot ' + (y.connected ? (y.scene === 'Gameplay' || demoActive ? 'busy' : 'ok') : 'err');
+    $('hostYargLabel').textContent = y.connected
+      ? (demoActive ? `Demo (${y.demoMode})` : (y.scene || 'Connected'))
+      : 'Offline';
     if (y.connected) {
       const parts = [
         `${y.libraryCount || 0} songs loaded`,
         `${y.playerCount || 0} player(s)`,
         `${(y.setlist || []).length} in setlist`,
+        demoActive ? `Demo Mode (${y.demoMode})` : '',
         y.topMenu && y.scene === 'Menu' ? `Menu: ${y.topMenu}` : '',
         y.currentSong ? `Song: ${y.currentSong.artist} - ${y.currentSong.name}` : '',
       ].filter(Boolean);

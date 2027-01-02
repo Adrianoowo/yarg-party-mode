@@ -12,9 +12,9 @@ const { saveRuntimeConfig } = require('./config');
 
 const execFileAsync = promisify(execFile);
 
-const YARG_VERSION = 'v0.15.0';
+const YARG_VERSION = 'v0.16.0.1';
 const YARG_WIN_ZIP_URL =
-  'https://github.com/YARC-Official/YARG/releases/download/v0.15.0/YARG_v0.15.0-Windows-x64.zip';
+  'https://github.com/YARC-Official/YARG/releases/download/v0.16.0.1/YARG_v0.16.0.1-Windows-x64.zip';
 const BEPINEX_VERSION = '5.4.23.6';
 const BEPINEX_WIN_ZIP_URL =
   'https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.6/BepInEx_win_x64_5.4.23.6.zip';

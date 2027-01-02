@@ -6,7 +6,7 @@ using YARG.Integration;
 
 namespace YargRoomBridge
 {
-    [BepInPlugin("com.yargroom.bridge", "YARG Room Bridge", "1.1.0")]
+    [BepInPlugin("com.yargroom.bridge", "YARG Room Bridge", "2.0.0")]
     public sealed class YargRoomBridgePlugin : BaseUnityPlugin
     {
         public static ManualLogSource Log { get; private set; }
@@ -78,15 +78,41 @@ namespace YargRoomBridge
                     DemoModeManager.InitializeRuntime();
 
                     _harmony = new Harmony("com.yargroom.bridge.party");
-                    _harmony.PatchAll(typeof(HostControlPatches));
-                    _harmony.PatchAll(typeof(PartyAccountPatches));
-                    _harmony.PatchAll(typeof(DeviceMenuPatches));
-                    _harmony.PatchAll(typeof(DemoModePatches));
+                    var patchTypes = new[]
+                    {
+                        typeof(HostControlPatches),
+                        typeof(PartyAccountPatches),
+                        typeof(DeviceMenuPatches),
+                        typeof(DemoModePatches)
+                    };
+                    var failedPatches = 0;
+                    foreach (var patchType in patchTypes)
+                    {
+                        try
+                        {
+                            _harmony.PatchAll(patchType);
+                            Log.LogInfo($"Applied Harmony patches from {patchType.Name}.");
+                        }
+                        catch (Exception patchEx)
+                        {
+                            failedPatches++;
+                            Log.LogError($"Failed to apply Harmony patches from {patchType.Name}: {patchEx}");
+                        }
+                    }
+
+                    failedPatches += PartyAccountPatches.ApplyOvershellPatches(_harmony);
 
                     HostControlManager.RefreshActivePlayersHud();
                     DeviceMenuManager.RefreshAllUiForModeToggle();
                     _hostControlRuntimeReady = true;
-                    Log.LogInfo("Applied HostControl + PartyAccount + DeviceMenu Harmony patches and initialized runtime hooks.");
+                    if (failedPatches == 0)
+                    {
+                        Log.LogInfo("Applied HostControl + PartyAccount + DeviceMenu + DemoMode Harmony patches and initialized runtime hooks.");
+                    }
+                    else
+                    {
+                        Log.LogWarning($"Initialized runtime hooks with {failedPatches} failed patch class(es).");
+                    }
                 }
                 catch (Exception ex)
                 {

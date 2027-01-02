@@ -153,6 +153,14 @@ namespace YargRoomBridge
                     }
                     catch { }
                 }
+                catch (IOException ioEx)
+                {
+                    YargRoomBridgePlugin.Log?.LogDebug($"HTTP client disconnected: {ioEx.Message}");
+                }
+                catch (SocketException sockEx)
+                {
+                    YargRoomBridgePlugin.Log?.LogDebug($"HTTP socket closed: {sockEx.Message}");
+                }
                 catch (Exception ex)
                 {
                     YargRoomBridgePlugin.Log?.LogError($"HTTP request error: {ex}");

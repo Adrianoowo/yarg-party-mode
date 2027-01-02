@@ -17,7 +17,7 @@ Mobile-friendly party mode server, live setlist & song adder, **BepInEx bridge p
    ```
 3. Double-click **`start-party-mode.bat`**.
 4. On first run, your browser opens **`http://127.0.0.1:3847/setup`**, which walks you through 4 steps:
-   - **Step 1 — YARG & Bridge Plugin:** Clone an auto-detected YARC Launcher install (recommended), download official YARG `v0.15.0`, or patch an existing folder. Automatically backs up saves and installs SHA-256-verified BepInEx + `YargRoomBridge.dll`.
+   - **Step 1 — YARG & Bridge Plugin:** Clone an auto-detected YARC Launcher install (recommended), download official YARG `v0.16.0.1`, or patch an existing folder. Automatically backs up saves and installs SHA-256-verified BepInEx + `YargRoomBridge.dll`.
    - **Step 2 — Song Folders:** Pick your main `CHARTS_DIR` and optional read-only extra folders for duplicate checks.
    - **Step 3 — Phone Access:** Zero-config Cloudflare Quick Tunnel, custom Named Tunnel, or LAN/Wi-Fi only.
    - **Step 4 — Optional Extras:** Discord OAuth / webhooks / remote host IDs + copyable Google Colab AI worker credentials.
@@ -28,7 +28,7 @@ Mobile-friendly party mode server, live setlist & song adder, **BepInEx bridge p
 ## Features
 - **Live Setlist & Playlists:** Browse/search/filter YARG's live library by instrument, genre, decade, difficulty, length, or source; add, reorder, highlight, or start songs straight from phones.
 - **Chorus Encore & RhythmVerse Search:** Checks local charts for duplicates, downloads & extracts into `<CHARTS_DIR>\Downloaded\`, and auto-rescans YARG when in the Menu.
-- **Party Accounts & Leaderboards:** Scores, FCs, #1 snipes, head-to-head match cards, and preferences follow players across instruments.
+- **Party Accounts & Leaderboards:** Scores, FCs, #1 snipes, head-to-head match cards, and preferences (including YARG v0.16 6-Fret, Party Vocals, 6-Lane Keys, and Pro Keys Chord Names) follow players directly inside the native YARG v0.16 Overshell and Devices menu.
 - **Host Controls & In-Game Overlays:** Single-host menu lock (with guitar/drum hijack combos), permanent configurable QR overlay, and compact gameplay confirmation toasts.
 - **Demo Mode:** After 5 minutes of inactivity, smoothly fades to black and plays random songs with bots on all active instruments (any button press or mouse movement wakes back to the Main Menu). Also launchable manually from the Main Menu (**Demo**, replacing **Credits**), where only the Host Back button or Esc exits. Skips results screens to loop continuously.
 - **Discord Integration & RPC Fix:** Optional OAuth login, webhook #1 snipe alerts & event recaps, remote `/host` whitelist, and fixed Rich Presence album art lookup inside YARG.
@@ -57,7 +57,7 @@ npm run setup          # CLI helper for detecting/installing YARG Party Mode
 npm test               # Run unit & HTTP/security integration tests
 npm run check:safety   # Scan for forbidden files, hardcoded user paths, or secrets
 npm run check:syntax   # Run node --check across JS/MJS files
-npm run package:release -- --version v1.0.0
+npm run package:release -- --version v2.0.0
 ```
 
 To build `YargRoomBridge.dll` locally, install **.NET 8 SDK**, copy `plugin/Directory.Build.user.props.example` to `plugin/Directory.Build.user.props` (gitignored), set `<YargDir>`, and run `plugin\build.bat`.
@@ -67,7 +67,7 @@ To build `YargRoomBridge.dll` locally, install **.NET 8 SDK**, copy `plugin/Dire
 ## Publishing to GitHub
 After creating an empty public GitHub repo, run:
 ```powershell
-.\scripts\publish-to-github.ps1 -RepoUrl "https://github.com/<you>/<repo>.git" -Tag v1.0.0
+.\scripts\publish-to-github.ps1 -RepoUrl "https://github.com/<you>/<repo>.git" -Tag v2.0.0
 ```
 Then in GitHub repo settings:
 - **Pages → Source:** `GitHub Actions`

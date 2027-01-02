@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <title>YARG Room — Setlist &amp; Song Adder</title>
   <link rel="icon" href="/assets/yarg/yarg-logo.png">
-  <link rel="stylesheet" href="/styles.css?v=9">
+  <link rel="stylesheet" href="/styles.css?v=10">
 </head>
 <body>
   <div class="container">
@@ -113,7 +113,7 @@
     <section id="tab-setlist">
       <div class="card yarg-status-bar">
         <div>
-          <div style="font-weight:700;font-size:14px;" id="yargStatusTitle">Connecting to YARG Clone...</div>
+          <div style="font-weight:700;font-size:14px;" id="yargStatusTitle">Connecting to YARG Party Mode...</div>
           <div style="font-size:12px;color:var(--muted);" id="yargStatusSub">Waiting for live bridge on laptop</div>
         </div>
         <button class="btn btn-ghost btn-sm" type="button" id="yargRescanBtn">Rescan YARG</button>
@@ -180,6 +180,7 @@
       <div class="filter-pills" id="instFilters">
         <button class="filter-pill active" type="button" data-inst="">All</button>
         <button class="filter-pill inst-filter-pill" type="button" data-inst="guitar" title="Guitar"><img src="/assets/yarg/instruments/guitar.png" alt="" class="pill-icon"><span>Guitar</span></button>
+        <button class="filter-pill inst-filter-pill" type="button" data-inst="sixFret" title="6-Fret Guitar"><img src="/assets/yarg/instruments/guitar6.png" alt="" class="pill-icon"><span>6-Fret</span></button>
         <button class="filter-pill inst-filter-pill" type="button" data-inst="bass" title="Bass"><img src="/assets/yarg/instruments/bass.png" alt="" class="pill-icon"><span>Bass</span></button>
         <button class="filter-pill inst-filter-pill" type="button" data-inst="drums" title="Drums"><img src="/assets/yarg/instruments/drums.png" alt="" class="pill-icon"><span>Drums</span></button>
         <button class="filter-pill inst-filter-pill" type="button" data-inst="vocals" title="Vocals"><img src="/assets/yarg/instruments/vocals.png" alt="" class="pill-icon"><span>Vocals</span></button>
@@ -272,7 +273,7 @@
       <div id="yargLibActiveChips" class="lib-active-chips hidden"></div>
       <p id="yargLibStatus" role="status" class="visually-hidden"></p>
       <div id="yargLibResults">
-        <div class="empty">Connect YARG Clone or search above to browse your installed library.</div>
+        <div class="empty">Connect YARG Party Mode or search above to browse your installed library.</div>
       </div>
       <button class="btn btn-ghost hidden" type="button" id="yargLibMoreBtn" style="width:100%;margin-top:8px;">Load More Songs</button>
     </section>
@@ -304,13 +305,18 @@
             <select id="lbOverallInst" class="select-input" style="font-size:13px;padding:8px 10px;">
               <option value="FiveFretGuitar">Guitar</option>
               <option value="FiveFretBass">Bass</option>
+              <option value="SixFretGuitar">6-Fret Guitar</option>
+              <option value="SixFretBass">6-Fret Bass</option>
               <option value="ProDrums">Pro Drums</option>
               <option value="FourLaneDrums">Drums</option>
               <option value="FiveLaneDrums">5-Lane Drums</option>
+              <option value="EliteDrums">Elite Drums</option>
               <option value="Vocals">Vocals</option>
+              <option value="PartyVocals">Party Vocals</option>
               <option value="Harmony">Harmony</option>
               <option value="Keys">Keys</option>
               <option value="ProKeys">Pro Keys</option>
+              <option value="SixLaneKeys">6-Lane Keys</option>
             </select>
             <select id="lbOverallDiff" class="select-input" style="font-size:13px;padding:8px 10px;">
               <option value="Expert">Expert</option>
@@ -380,7 +386,7 @@
       <!-- QUEUE SUBTAB -->
       <div id="addSubQueue" role="tabpanel" class="hidden">
         <div class="banner">
-          Downloaded songs install straight into YARG's chart pool and auto-rescan when YARG Clone is open in the menu.
+          Downloaded songs install straight into YARG's chart pool and auto-rescan when YARG Party Mode is open in the menu.
         </div>
         <div id="queueBody"></div>
       </div>
@@ -501,7 +507,7 @@
                   <div style="font-size:18px;font-weight:800;" id="acctDisplayName">Player</div>
                   <span id="acctAuthBadge" class="badge">Local</span>
                 </div>
-                <div style="font-size:12px;color:var(--muted);" id="acctSubInfo">Ready to assign in YARG Ready-Up</div>
+                <div style="font-size:12px;color:var(--muted);" id="acctSubInfo">Ready to assign in YARG Overshell</div>
               </div>
             </div>
             <div class="btn-row">
@@ -587,20 +593,24 @@
             <span style="font-size:11px;color:var(--muted);">Syncs live to YARG</span>
           </div>
 
-          <div class="pref-family-tabs" id="prefFamilyTabs" style="margin-bottom:14px;">
-            <button type="button" class="pref-family-btn active" data-family="guitar">
+          <div class="pref-family-tabs" id="prefFamilyTabs" role="tablist" aria-label="Instrument family preferences" style="margin-bottom:14px;">
+            <button type="button" class="pref-family-btn active" role="tab" aria-selected="true" data-family="guitar">
               <img src="/assets/yarg/instruments/guitar.png" alt="" class="pill-icon">
               <span>Guitar</span>
             </button>
-            <button type="button" class="pref-family-btn" data-family="drums">
+            <button type="button" class="pref-family-btn" role="tab" aria-selected="false" data-family="sixFret">
+              <img src="/assets/yarg/instruments/guitar6.png" alt="" class="pill-icon">
+              <span>6-Fret</span>
+            </button>
+            <button type="button" class="pref-family-btn" role="tab" aria-selected="false" data-family="drums">
               <img src="/assets/yarg/instruments/drums.png" alt="" class="pill-icon">
               <span>Drums</span>
             </button>
-            <button type="button" class="pref-family-btn" data-family="vocals">
+            <button type="button" class="pref-family-btn" role="tab" aria-selected="false" data-family="vocals">
               <img src="/assets/yarg/instruments/vocals.png" alt="" class="pill-icon">
               <span>Vocals</span>
             </button>
-            <button type="button" class="pref-family-btn" data-family="keys">
+            <button type="button" class="pref-family-btn" role="tab" aria-selected="false" data-family="keys">
               <img src="/assets/yarg/instruments/keys.png" alt="" class="pill-icon">
               <span>Keys</span>
             </button>
@@ -718,11 +728,17 @@
                 </select>
               </div>
 
+              <label class="toggle-row toggle-row-rich hidden" id="prefProKeysChordNamesRow">
+                <div>
+                  <div class="toggle-title">Pro Keys Chord Names</div>
+                  <div class="pref-hint">Show chord labels on the Pro Keys highway</div>
+                </div>
+                <input id="prefProKeysChordNames" type="checkbox">
+              </label>
+
               <div class="pref-field hidden" id="prefSpActivationGroup">
                 <label class="field-label" for="prefSpActivation">Star Power Activation</label>
                 <select id="prefSpActivation" class="select-input">
-                  <option value="Freestyle">Freestyle</option>
-                  <option value="RightmostLane">Rightmost Lane</option>
                   <option value="RightmostNote">Rightmost Note</option>
                   <option value="AllNotes">All Notes</option>
                 </select>
@@ -801,6 +817,6 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="/app.js?v=12"></script>
+  <script src="/app.js?v=13"></script>
 </body>
 </html>

@@ -2,20 +2,18 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Events;
 using YARG;
 using YARG.Core;
 using YARG.Core.Game;
 using YARG.Core.Song;
 using YARG.Gameplay.HUD;
-using YARG.Helpers.Extensions;
-using YARG.Localization;
+using YARG.Menu;
 using YARG.Menu.DifficultySelect;
-using YARG.Menu.Navigation;
-using YARG.Menu.Persistent;
+using YARG.Menu.Overshell;
 using YARG.Menu.ScoreScreen;
 using YARG.Player;
 using YARG.Scores;
@@ -24,82 +22,263 @@ namespace YargRoomBridge
 {
     internal static class PartyAccountPatches
     {
-        private const int AccountPickerStateValue = 99;
+        private const int AccountPickerScreenId = 99;
+        private static readonly object PlayerRowKeyToken = new object();
 
-        private static readonly Type DsmType = typeof(DifficultySelectMenu);
-        private static readonly Type DsmStateType = DsmType.GetNestedType("State", BindingFlags.NonPublic | BindingFlags.Public);
+        private enum PartyRowAction
+        {
+            OpenAccountPicker,
+            SelectAccount,
+            CancelAccountPicker
+        }
 
-        private static readonly PropertyInfo DsmCurrentPlayerProp =
-            DsmType.GetProperty("CurrentPlayer", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-        private static readonly FieldInfo DsmContainerField =
-            DsmType.GetField("_container", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmNavGroupField =
-            DsmType.GetField("_navGroup", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmTextField =
-            DsmType.GetField("_text", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmPlayerIndexField =
-            DsmType.GetField("_playerIndex", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmVocalModIndexField =
-            DsmType.GetField("_vocalModifierSelectIndex", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmLastMenuStateField =
-            DsmType.GetField("_lastMenuState", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmMenuStateField =
-            DsmType.GetField("_menuState", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmPossibleInstrumentsField =
-            DsmType.GetField("_possibleInstruments", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmPossibleDifficultiesField =
-            DsmType.GetField("_possibleDifficulties", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmSongListField =
-            DsmType.GetField("_songList", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmPossibleModifiersField =
-            DsmType.GetField("_possibleModifiers", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmExcusableModifiersField =
-            DsmType.GetField("_excusableModifiers", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmMaxHarmonyIndexField =
-            DsmType.GetField("_maxHarmonyIndex", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmGreenPrefabField =
-            DsmType.GetField("_difficultyGreenPrefab", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo DsmSmallRedPrefabField =
-            DsmType.GetField("_difficultyItemSmallRedPrefab", BindingFlags.Instance | BindingFlags.NonPublic);
+        private sealed class PartyRowTag
+        {
+            public PartyRowAction Action;
+            public PartyAccount Account;
+        }
 
-        private static readonly MethodInfo DsmShowWarningMethod =
-            DsmType.GetMethod("ShowWarning", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly MethodInfo DsmLocalizeHeaderMethod =
-            DsmType.GetMethod("LocalizeHeader", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly MethodInfo DsmChangePlayerMethod =
-            DsmType.GetMethod("ChangePlayer", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly MethodInfo DsmUpdateForPlayerMethod =
-            DsmType.GetMethod("UpdateForPlayer", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly MethodInfo DsmUpdatePossibleDifficultiesMethod =
-            DsmType.GetMethod("UpdatePossibleDifficulties", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly MethodInfo DsmHasPlayableDifficultyMethod =
-            DsmType.GetMethod("HasPlayableDifficulty", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly MethodInfo DsmCreateItem5Method =
-            DsmType.GetMethod("CreateItem", BindingFlags.Instance | BindingFlags.NonPublic, null,
-                new[] { typeof(string), typeof(string), typeof(bool), typeof(DifficultyItem), typeof(UnityAction) }, null);
-        private static readonly MethodInfo DsmCreateItem4PrefabMethod =
-            DsmType.GetMethod("CreateItem", BindingFlags.Instance | BindingFlags.NonPublic, null,
-                new[] { typeof(string), typeof(bool), typeof(DifficultyItem), typeof(UnityAction) }, null);
-        private static readonly MethodInfo DsmCreateItem4StringMethod =
-            DsmType.GetMethod("CreateItem", BindingFlags.Instance | BindingFlags.NonPublic, null,
-                new[] { typeof(string), typeof(string), typeof(bool), typeof(UnityAction) }, null);
-        private static readonly MethodInfo DsmCreateItem3Method =
-            DsmType.GetMethod("CreateItem", BindingFlags.Instance | BindingFlags.NonPublic, null,
-                new[] { typeof(string), typeof(bool), typeof(UnityAction) }, null);
+        private static readonly ConditionalWeakTable<object, PartyRowTag> RowTags =
+            new ConditionalWeakTable<object, PartyRowTag>();
+
+        // Internal YARG.Menu.Overshell reflection handles
+        private static readonly Type ScreenIdType = AccessTools.TypeByName("YARG.Menu.Overshell.ScreenId");
+        private static readonly Type RowIdType = AccessTools.TypeByName("YARG.Menu.Overshell.RowId");
+        private static readonly Type RowKeyType = AccessTools.TypeByName("YARG.Menu.Overshell.RowKey");
+        private static readonly Type RowPickType = AccessTools.TypeByName("YARG.Menu.Overshell.RowPick");
+        private static readonly Type RowPickKindType = AccessTools.TypeByName("YARG.Menu.Overshell.RowPickKind");
+        private static readonly Type ProfileSettingType = AccessTools.TypeByName("YARG.Menu.Overshell.ProfileSetting");
+        private static readonly Type ShownRowType = AccessTools.TypeByName("YARG.Menu.Overshell.ShownRow");
+        private static readonly Type ShownHeaderType = AccessTools.TypeByName("YARG.Menu.Overshell.ShownHeader");
+        private static readonly Type ShownScreenType = AccessTools.TypeByName("YARG.Menu.Overshell.ShownScreen");
+        private static readonly Type CardType = AccessTools.TypeByName("YARG.Menu.Overshell.Card");
+        private static readonly Type CardOptionsType = AccessTools.TypeByName("YARG.Menu.Overshell.CardOptions");
+        private static readonly Type CardViewType = AccessTools.TypeByName("YARG.Menu.Overshell.CardView");
+        private static readonly Type RowViewType = AccessTools.TypeByName("YARG.Menu.Overshell.RowView");
+        private static readonly Type BandType = AccessTools.TypeByName("YARG.Menu.Overshell.Band");
+        private static readonly Type SeatingType = AccessTools.TypeByName("YARG.Menu.Overshell.Seating");
+        private static readonly Type ScreenRowsType = AccessTools.TypeByName("YARG.Menu.Overshell.ScreenRows");
+        private static readonly Type OptionRulesType = AccessTools.TypeByName("YARG.Menu.Overshell.OptionRules");
+        private static readonly Type SongChoiceType = AccessTools.TypeByName("YARG.Menu.Overshell.SongChoice");
+
+        private static readonly FieldInfo OvershellBandField =
+            typeof(OvershellStrip).GetField("_band", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly PropertyInfo BandSeatingProp =
+            BandType?.GetProperty("Seating", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo BandRulesProp =
+            BandType?.GetProperty("Rules", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo BandIsEverywhereProp =
+            BandType?.GetProperty("IsEverywhere", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo BandIsOpenProp =
+            BandType?.GetProperty("IsOpen", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo BandSongsProp =
+            BandType?.GetProperty("Songs", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo SongChoiceSongsProp =
+            SongChoiceType?.GetProperty("Songs", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo SeatingCardsProp =
+            SeatingType?.GetProperty("CardsInSeatOrder", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        private static readonly PropertyInfo CardPlayerProp =
+            CardType?.GetProperty("Player", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo CardBandProp =
+            CardType?.GetProperty("Band", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo CardScreenProp =
+            CardType?.GetProperty("Screen", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo CardIsCollapsedProp =
+            CardType?.GetProperty("IsCollapsed", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo CardIsJoiningProp =
+            CardType?.GetProperty("IsJoining", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo CardIsExpandedProp =
+            CardType?.GetProperty("IsExpanded", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo CardIsReadyProp =
+            CardType?.GetProperty("IsReady", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly MethodInfo CardShowScreenMethod =
+            CardType?.GetMethod("ShowScreen", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly MethodInfo CardPopScreenMethod =
+            CardType?.GetMethod("PopScreen", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly MethodInfo CardRefreshMethod =
+            CardType?.GetMethod("Refresh", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly MethodInfo CardReplaceOptionsMethod =
+            CardType?.GetMethod("ReplaceOptions", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        private static readonly MethodInfo OptionRulesCollectMethod =
+            OptionRulesType?.GetMethod("Collect", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo CardOptionsDifficultiesProp =
+            CardOptionsType?.GetProperty("Difficulties", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        private static readonly FieldInfo CardViewModelField =
+            CardViewType?.GetField("_cardModel", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo CardViewHeadingField =
+            CardViewType?.GetField("_heading", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly PropertyInfo CardViewWidthProp =
+            CardViewType?.GetProperty("Width", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+        private static readonly MethodInfo CardViewFitHeaderMethod =
+            CardViewType?.GetMethod("FitHeader", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static readonly PropertyInfo RowViewShownProp =
+            RowViewType?.GetProperty("Shown", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        private static readonly FieldInfo ShownRowIsDefaultBackingField =
+            ShownRowType?.GetField("<IsDefault>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly PropertyInfo ShownRowKeyProp =
+            ShownRowType?.GetProperty("Key", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo ShownRowKindProp =
+            ShownRowType?.GetProperty("Kind", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo ShownRowIsDefaultProp =
+            ShownRowType?.GetProperty("IsDefault", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo ShownScreenRowsProp =
+            ShownScreenType?.GetProperty("Rows", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo ShownHeaderProfileProp =
+            ShownHeaderType?.GetProperty("Profile", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        private static readonly PropertyInfo RowPickKindProp =
+            RowPickType?.GetProperty("Kind", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly PropertyInfo RowPickSettingProp =
+            RowPickType?.GetProperty("Setting", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        private static readonly FieldInfo RowPickNoneField =
+            RowPickType?.GetField("NONE", BindingFlags.Static | BindingFlags.Public);
+        private static readonly MethodInfo RowPickToggleSettingMethod =
+            RowPickType?.GetMethod("ToggleSetting", BindingFlags.Static | BindingFlags.Public);
+        private static readonly MethodInfo ShownRowButtonMethod =
+            ShownRowType?.GetMethod("Button", BindingFlags.Static | BindingFlags.Public);
+        private static readonly MethodInfo ShownRowSmallButtonMethod =
+            ShownRowType?.GetMethod("SmallButton", BindingFlags.Static | BindingFlags.Public);
+        private static readonly MethodInfo ShownRowToggleMethod =
+            ShownRowType?.GetMethod("Toggle", BindingFlags.Static | BindingFlags.Public);
+        private static readonly MethodInfo ShownHeaderTitledMethod =
+            ShownHeaderType?.GetMethod("Titled", BindingFlags.Static | BindingFlags.Public);
+        private static readonly ConstructorInfo ShownScreenCtor =
+            ShownScreenType?.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Length > 0
+                ? ShownScreenType.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)[0]
+                : null;
+        private static readonly ConstructorInfo RowKeyCtor =
+            RowKeyType?.GetConstructor(new[] { RowIdType, typeof(object) });
+        private static readonly FieldInfo RowKeyIdField =
+            RowKeyType?.GetField("Id", BindingFlags.Instance | BindingFlags.Public);
+        private static readonly FieldInfo RowKeyItemField =
+            RowKeyType?.GetField("Item", BindingFlags.Instance | BindingFlags.Public);
+
+        private static readonly object ScreenIdMain = ScreenIdType != null ? Enum.Parse(ScreenIdType, "Main") : null;
+        private static readonly object ScreenIdDifficulty = ScreenIdType != null ? Enum.Parse(ScreenIdType, "Difficulty") : null;
+        private static readonly object RowIdReady = RowIdType != null ? Enum.Parse(RowIdType, "Ready") : null;
+        private static readonly object RowIdLink = RowIdType != null ? Enum.Parse(RowIdType, "Link") : null;
+        private static readonly object RowIdOption = RowIdType != null ? Enum.Parse(RowIdType, "Option") : null;
+        private static readonly object RowIdToggle = RowIdType != null ? Enum.Parse(RowIdType, "Toggle") : null;
+        private static readonly object RowIdCancel = RowIdType != null ? Enum.Parse(RowIdType, "Cancel") : null;
+        private static readonly object RowPickKindSetting = RowPickKindType != null ? Enum.Parse(RowPickKindType, "Setting") : null;
+        private static readonly object ProfileSettingLeftyFlip = ProfileSettingType != null ? Enum.Parse(ProfileSettingType, "LeftyFlip") : null;
 
         private static readonly FieldInfo PndPlayerNameField =
             typeof(PlayerNameDisplay).GetField("_playerName", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo SsmScoreCardsField =
             typeof(ScoreScreenMenu).GetField("_scoreCards", BindingFlags.Instance | BindingFlags.NonPublic);
 
-        private static bool _selectLeftyFlipNextRender;
+        public static int ApplyOvershellPatches(Harmony harmony)
+        {
+            int failures = 0;
+            void Patch(Type type, string methodName, Type[] args = null, string prefix = null, string postfix = null)
+            {
+                try
+                {
+                    if (type == null)
+                    {
+                        throw new InvalidOperationException($"Target type missing for {methodName}");
+                    }
+                    var target = args != null
+                        ? type.GetMethod(methodName, BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, args, null)
+                        : type.GetMethod(methodName, BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                    if (target == null)
+                    {
+                        throw new MissingMethodException(type.FullName, methodName);
+                    }
+                    var pre = prefix != null
+                        ? new HarmonyMethod(typeof(PartyAccountPatches).GetMethod(prefix, BindingFlags.Static | BindingFlags.NonPublic))
+                        : null;
+                    var post = postfix != null
+                        ? new HarmonyMethod(typeof(PartyAccountPatches).GetMethod(postfix, BindingFlags.Static | BindingFlags.NonPublic))
+                        : null;
+                    harmony.Patch(target, prefix: pre, postfix: post);
+                    YargRoomBridgePlugin.Log?.LogInfo($"Patched {type.Name}.{methodName}");
+                }
+                catch (Exception ex)
+                {
+                    failures++;
+                    YargRoomBridgePlugin.Log?.LogError($"Failed to patch {type?.Name ?? "?"}.{methodName}: {ex.Message}");
+                }
+            }
+
+            Patch(ScreenRowsType, "For", new[] { CardType },
+                prefix: nameof(ScreenRows_For_Prefix),
+                postfix: nameof(ScreenRows_For_Postfix));
+            Patch(CardViewType, "OnRowPicked", new[] { RowViewType },
+                prefix: nameof(CardView_OnRowPicked_Prefix));
+            Patch(CardType, "Pick", new[] { RowPickType, typeof(int), typeof(bool) },
+                prefix: nameof(Card_Pick_Prefix));
+            Patch(CardViewType, "ShowHeader", new[] { ShownHeaderType },
+                postfix: nameof(CardView_ShowHeader_Postfix));
+            Patch(OptionRulesType, "Collect", new[] { CardType },
+                postfix: nameof(OptionRules_Collect_Postfix));
+            Patch(BandType, "FinalizeSongStart", Type.EmptyTypes,
+                prefix: nameof(Band_FinalizeSongStart_Prefix));
+
+            return failures;
+        }
+
+        private static object GetActiveBand()
+        {
+            var strip = MenuManager.Instance?.Overshell;
+            return strip != null ? OvershellBandField?.GetValue(strip) : null;
+        }
+
+        private static IList GetCardsInSeatOrder(object band)
+        {
+            if (band == null) return null;
+            var seating = BandSeatingProp?.GetValue(band);
+            return seating != null ? SeatingCardsProp?.GetValue(seating) as IList : null;
+        }
 
         public static bool IsDifficultySelectOpen()
         {
             try
             {
-                var menu = UnityEngine.Object.FindFirstObjectByType<DifficultySelectMenu>(FindObjectsInactive.Exclude);
-                return menu != null && menu.gameObject.activeInHierarchy;
+                var band = GetActiveBand();
+                if (band == null) return false;
+                bool isOpen = BandIsOpenProp != null && (bool)BandIsOpenProp.GetValue(band);
+                bool isEverywhere = BandIsEverywhereProp != null && (bool)BandIsEverywhereProp.GetValue(band);
+                return isOpen && !isEverywhere;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool IsPlayerOvershellCardExpanded(YargPlayer player)
+        {
+            if (player?.Profile == null) return false;
+            try
+            {
+                var cards = GetCardsInSeatOrder(GetActiveBand());
+                if (cards == null) return false;
+                foreach (var card in cards)
+                {
+                    if (card == null) continue;
+                    var cp = CardPlayerProp?.GetValue(card) as YargPlayer;
+                    if (cp == null || (!ReferenceEquals(cp, player) && cp.Profile?.Id != player.Profile.Id))
+                    {
+                        continue;
+                    }
+                    if (CardIsExpandedProp != null)
+                    {
+                        return (bool)CardIsExpandedProp.GetValue(card);
+                    }
+                    if (CardIsCollapsedProp != null)
+                    {
+                        return !(bool)CardIsCollapsedProp.GetValue(card);
+                    }
+                }
+                return false;
             }
             catch
             {
@@ -111,8 +290,18 @@ namespace YargRoomBridge
         {
             try
             {
-                var menu = UnityEngine.Object.FindFirstObjectByType<DifficultySelectMenu>(FindObjectsInactive.Exclude);
-                return menu != null && menu.gameObject.activeInHierarchy && GetStateInt(menu, DsmMenuStateField) == AccountPickerStateValue;
+                var cards = GetCardsInSeatOrder(GetActiveBand());
+                if (cards == null) return false;
+                foreach (var card in cards)
+                {
+                    if (card == null) continue;
+                    var screenVal = CardScreenProp?.GetValue(card);
+                    if (screenVal != null && Convert.ToInt32(screenVal) == AccountPickerScreenId)
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
             catch
             {
@@ -122,84 +311,56 @@ namespace YargRoomBridge
 
         public static void RefreshActiveDifficultySelectIfOpen(bool recomputeDifficulties = false)
         {
+            RefreshAllOvershellCards(recomputeDifficulties);
+        }
+
+        public static void RefreshAllOvershellCards(bool recomputeOptions = false)
+        {
             try
             {
-                if (!PartySettingsManager.AccountsModeEnabled)
-                {
-                    return;
-                }
+                var band = GetActiveBand();
+                if (band == null) return;
+                bool isOpen = BandIsOpenProp != null && (bool)BandIsOpenProp.GetValue(band);
+                if (!isOpen) return;
 
-                var menu = UnityEngine.Object.FindFirstObjectByType<DifficultySelectMenu>(FindObjectsInactive.Exclude);
-                if (menu == null || !menu.gameObject.activeInHierarchy)
-                {
-                    return;
-                }
+                var rules = recomputeOptions ? BandRulesProp?.GetValue(band) : null;
+                var cards = GetCardsInSeatOrder(band);
+                if (cards == null) return;
 
-                var player = DsmCurrentPlayerProp?.GetValue(menu) as YargPlayer;
-                if (player?.Profile == null || player.Profile.IsBot)
+                foreach (var card in cards)
                 {
-                    return;
+                    if (card == null) continue;
+                    if (rules != null && OptionRulesCollectMethod != null && CardReplaceOptionsMethod != null)
+                    {
+                        var options = OptionRulesCollectMethod.Invoke(rules, new[] { card });
+                        if (options != null)
+                        {
+                            CardReplaceOptionsMethod.Invoke(card, new[] { options });
+                        }
+                    }
+                    CardRefreshMethod?.Invoke(card, null);
                 }
-
-                if (recomputeDifficulties && GetStateInt(menu, DsmMenuStateField) != AccountPickerStateValue)
-                {
-                    DsmUpdatePossibleDifficultiesMethod?.Invoke(menu, null);
-                }
-
-                DsmUpdateForPlayerMethod?.Invoke(menu, null);
             }
             catch
             {
             }
         }
 
-        private static int GetStateInt(DifficultySelectMenu menu, FieldInfo field)
-        {
-            if (field == null) return 0;
-            return Convert.ToInt32(field.GetValue(menu));
-        }
-
-        private static void SetStateInt(DifficultySelectMenu menu, FieldInfo field, int stateValue)
-        {
-            if (field == null || DsmStateType == null) return;
-            field.SetValue(menu, Enum.ToObject(DsmStateType, stateValue));
-        }
-
-        private static string LocalizeHeader(DifficultySelectMenu menu, string key)
-        {
-            try
-            {
-                return DsmLocalizeHeaderMethod?.Invoke(menu, new object[] { key }) as string ?? key;
-            }
-            catch
-            {
-                return key;
-            }
-        }
-
-        private static void ShowWarning(DifficultySelectMenu menu, string msg)
-        {
-            DsmShowWarningMethod?.Invoke(menu, new object[] { msg });
-        }
-
-        private static void CreateItem(DifficultySelectMenu menu, string header, string body, bool selected, UnityAction action)
-        {
-            DsmCreateItem4StringMethod?.Invoke(menu, new object[] { header, body, selected, action });
-        }
-
-        private static void CreateItem(DifficultySelectMenu menu, string body, bool selected, DifficultyItem prefab, UnityAction action)
-        {
-            DsmCreateItem4PrefabMethod?.Invoke(menu, new object[] { body, selected, prefab, action });
-        }
-
-        private static void CreateItem(DifficultySelectMenu menu, string body, bool selected, UnityAction action)
-        {
-            DsmCreateItem3Method?.Invoke(menu, new object[] { body, selected, action });
-        }
-
-        [HarmonyPatch(typeof(DifficultySelectMenu), "OnEnable")]
+        [HarmonyPatch(typeof(OvershellStrip), nameof(OvershellStrip.OpenSong))]
         [HarmonyPrefix]
-        private static void DifficultySelectMenu_OnEnable_Prefix()
+        private static void OvershellStrip_OpenSong_Prefix()
+        {
+            PrepareSlotsForOvershell();
+        }
+
+        [HarmonyPatch(typeof(OvershellStrip), nameof(OvershellStrip.OpenMenuStrip))]
+        [HarmonyPrefix]
+        private static void OvershellStrip_OpenMenuStrip_Prefix()
+        {
+            PrepareSlotsForOvershell();
+        }
+
+        private static void PrepareSlotsForOvershell()
         {
             if (!PartySettingsManager.AccountsModeEnabled)
             {
@@ -214,355 +375,408 @@ namespace YargRoomBridge
             }
         }
 
-        [HarmonyPatch(typeof(DifficultySelectMenu), "UpdateForPlayer")]
-        [HarmonyPrefix]
-        private static bool DifficultySelectMenu_UpdateForPlayer_Prefix(DifficultySelectMenu __instance)
+        private static object MakeRowKey(object rowId, object item = null)
         {
-            if (!PartySettingsManager.AccountsModeEnabled)
+            return RowKeyCtor?.Invoke(new[] { rowId, item });
+        }
+
+        private static object CreateShownButton(object key, string body, object pick, bool enabled = true,
+            string header = null, float? baseHeight = null, bool isDefault = false)
+        {
+            if (ShownRowButtonMethod == null || key == null || pick == null) return null;
+            return ShownRowButtonMethod.Invoke(null, new object[]
+            {
+                key,
+                body,
+                pick,
+                enabled,
+                header,
+                null,
+                baseHeight,
+                false,
+                false,
+                isDefault,
+                false
+            });
+        }
+
+        private static object CreateShownSmallButton(object key, string body, object pick)
+        {
+            if (ShownRowSmallButtonMethod == null || key == null || pick == null) return null;
+            return ShownRowSmallButtonMethod.Invoke(null, new object[]
+            {
+                key,
+                body,
+                pick,
+                null,
+                null
+            });
+        }
+
+        private static object CreateShownToggle(object key, string body, object pick, bool toggleOn)
+        {
+            if (ShownRowToggleMethod == null || key == null || pick == null) return null;
+            return ShownRowToggleMethod.Invoke(null, new[] { key, body, pick, toggleOn });
+        }
+
+        private static bool ScreenRows_For_Prefix(object card, ref object __result)
+        {
+            if (!PartySettingsManager.AccountsModeEnabled || card == null)
             {
                 return true;
             }
 
-            var player = DsmCurrentPlayerProp?.GetValue(__instance) as YargPlayer;
+            var screenVal = CardScreenProp?.GetValue(card);
+            if (screenVal == null || Convert.ToInt32(screenVal) != AccountPickerScreenId)
+            {
+                return true;
+            }
+
+            var player = CardPlayerProp?.GetValue(card) as YargPlayer;
             if (player?.Profile == null || player.Profile.IsBot)
             {
                 return true;
             }
 
-            if (GetStateInt(__instance, DsmMenuStateField) != AccountPickerStateValue)
-            {
-                return true;
-            }
-
-            var text = DsmTextField?.GetValue(__instance) as TextMeshProUGUI;
-            var navGroup = DsmNavGroupField?.GetValue(__instance) as NavigationGroup;
-            var container = DsmContainerField?.GetValue(__instance) as Transform;
-            if (navGroup == null || container == null)
-            {
-                SetStateInt(__instance, DsmMenuStateField, 0);
-                return true;
-            }
-
-            if (text != null)
-            {
-                string sprite = GameModeExtensions.ToResourceName(player.Profile.GameMode);
-                text.text = $"<sprite name=\"{sprite}\"> {PartyAccountManager.GetSlotBaselineName(player)} - Select Player";
-            }
-
-            navGroup.ClearNavigatables();
-            for (int i = container.childCount - 1; i >= 0; i--)
-            {
-                UnityEngine.Object.Destroy(container.GetChild(i).gameObject);
-            }
-
-            try { StatsManager.Instance?.UpdateActivePlayers(); } catch { }
-
+            var rows = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(ShownRowType));
+            var nonePick = RowPickNoneField?.GetValue(null);
             var assigned = PartyAccountManager.GetAssignedAccount(player);
 
-            // Guest is ALWAYS first in the list
-            CreateItem(__instance, "Guest", assigned == null, () =>
+            var guestKey = MakeRowKey(RowIdOption, "party-guest");
+            var guestRow = CreateShownButton(
+                key: guestKey,
+                body: assigned == null ? "Guest  [Current]" : "Guest",
+                pick: nonePick,
+                enabled: true,
+                header: null,
+                baseHeight: null,
+                isDefault: assigned == null);
+            if (guestRow != null)
             {
-                PartyAccountManager.AssignAccountToSlot(player, null);
-                _selectLeftyFlipNextRender = false;
-                DsmChangePlayerMethod?.Invoke(__instance, new object[] { 0 });
-            });
+                RowTags.Add(guestRow, new PartyRowTag { Action = PartyRowAction.SelectAccount, Account = null });
+                rows.Add(guestRow);
+            }
 
-            var pickerFont = text != null ? text.font : TMP_Settings.defaultFontAsset;
+            var font = TMP_Settings.defaultFontAsset;
             foreach (var acct in PartyAccountManager.GetAccountsSortedForPicker())
             {
                 bool isCurrent = assigned != null && assigned.Id == acct.Id;
-                string dot = PartyAccountManager.FormatStatusDot(acct, pickerFont);
+                string dot = PartyAccountManager.FormatStatusDot(acct, font);
                 string label = isCurrent ? $"{dot}{acct.DisplayName}  [Current]" : $"{dot}{acct.DisplayName}";
 
-                var captured = acct;
-                CreateItem(__instance, label, isCurrent, () =>
+                var acctKey = MakeRowKey(RowIdOption, acct.Id);
+                var acctRow = CreateShownButton(
+                    key: acctKey,
+                    body: label,
+                    pick: nonePick,
+                    enabled: true,
+                    header: null,
+                    baseHeight: null,
+                    isDefault: isCurrent);
+                if (acctRow != null)
                 {
-                    PartyAccountManager.AssignAccountToSlot(player, captured);
-                    _selectLeftyFlipNextRender = false;
-                    DsmChangePlayerMethod?.Invoke(__instance, new object[] { 0 });
-                });
+                    RowTags.Add(acctRow, new PartyRowTag { Action = PartyRowAction.SelectAccount, Account = acct });
+                    rows.Add(acctRow);
+                }
             }
 
-            SetStateInt(__instance, DsmLastMenuStateField, AccountPickerStateValue);
+            var cancelKey = MakeRowKey(RowIdCancel, null);
+            var cancelRow = CreateShownSmallButton(cancelKey, "Cancel", nonePick);
+            if (cancelRow != null)
+            {
+                RowTags.Add(cancelRow, new PartyRowTag { Action = PartyRowAction.CancelAccountPicker });
+                rows.Add(cancelRow);
+            }
+
+            var header = ShownHeaderTitledMethod?.Invoke(null, new object[] { "Select Player" });
+            __result = ShownScreenCtor?.Invoke(new object[] { header, rows });
             return false;
         }
 
-        [HarmonyPatch(typeof(DifficultySelectMenu), "UpdateForPlayer")]
-        [HarmonyPostfix]
-        private static void DifficultySelectMenu_UpdateForPlayer_Postfix(DifficultySelectMenu __instance)
+        private static void ScreenRows_For_Postfix(object card, object __result)
         {
-            if (!PartySettingsManager.AccountsModeEnabled)
+            if (!PartySettingsManager.AccountsModeEnabled || card == null || __result == null)
             {
                 return;
             }
 
-            var player = DsmCurrentPlayerProp?.GetValue(__instance) as YargPlayer;
+            var screenVal = CardScreenProp?.GetValue(card);
+            if (screenVal == null || !Equals(screenVal, ScreenIdMain))
+            {
+                return;
+            }
+
+            bool isCollapsed = CardIsCollapsedProp != null && (bool)CardIsCollapsedProp.GetValue(card);
+            bool isJoining = CardIsJoiningProp != null && (bool)CardIsJoiningProp.GetValue(card);
+            if (isCollapsed || isJoining)
+            {
+                return;
+            }
+
+            var player = CardPlayerProp?.GetValue(card) as YargPlayer;
             if (player?.Profile == null || player.Profile.IsBot)
             {
                 return;
             }
 
-            if (GetStateInt(__instance, DsmMenuStateField) == AccountPickerStateValue)
+            var rows = ShownScreenRowsProp?.GetValue(__result) as IList;
+            if (rows == null)
             {
                 return;
-            }
-
-            var text = DsmTextField?.GetValue(__instance) as TextMeshProUGUI;
-            if (text != null)
-            {
-                string sprite = GameModeExtensions.ToResourceName(player.Profile.GameMode);
-                text.text = $"<sprite name=\"{sprite}\"> {PartyAccountManager.GetSlotBaselineName(player)} - {PartyAccountManager.GetDisplayName(player)}";
-            }
-        }
-
-        [HarmonyPatch(typeof(DifficultySelectMenu), "CreateMainMenu")]
-        [HarmonyPrefix]
-        private static bool DifficultySelectMenu_CreateMainMenu_Prefix(DifficultySelectMenu __instance)
-        {
-            if (!PartySettingsManager.AccountsModeEnabled)
-            {
-                return true;
-            }
-
-            var player = DsmCurrentPlayerProp?.GetValue(__instance) as YargPlayer;
-            if (player?.Profile == null || player.Profile.IsBot)
-            {
-                return true;
             }
 
             PartyAccountManager.EnsureSlotInitialized(player);
-            var profile = player.Profile;
             var assigned = PartyAccountManager.GetAssignedAccount(player);
             bool isGuest = assigned == null;
+            bool isReady = CardIsReadyProp != null && (bool)CardIsReadyProp.GetValue(card);
             string displayName = isGuest ? "Guest" : assigned.DisplayName;
 
-            var possibleInstruments = DsmPossibleInstrumentsField?.GetValue(__instance) as List<Instrument> ?? new List<Instrument>();
-            var possibleModifiers = DsmPossibleModifiersField?.GetValue(__instance) as List<Modifier> ?? new List<Modifier>();
-            var excusableModifiers = DsmExcusableModifiersField != null ? (Modifier)DsmExcusableModifiersField.GetValue(__instance) : Modifier.None;
-            int maxHarmonyIndex = DsmMaxHarmonyIndexField != null ? (int)DsmMaxHarmonyIndexField.GetValue(__instance) : 1;
-            int lastState = GetStateInt(__instance, DsmLastMenuStateField);
-            int playerIndex = DsmPlayerIndexField != null ? (int)DsmPlayerIndexField.GetValue(__instance) : 0;
-            int vocalModIndex = DsmVocalModIndexField != null ? (int)DsmVocalModIndexField.GetValue(__instance) : -1;
-            var greenPrefab = DsmGreenPrefabField?.GetValue(__instance) as DifficultyItem;
-            var smallRedPrefab = DsmSmallRedPrefabField?.GetValue(__instance) as DifficultyItem;
+            var nonePick = RowPickNoneField?.GetValue(null);
+            var playerKey = MakeRowKey(RowIdOption, PlayerRowKeyToken);
+            var playerRow = CreateShownButton(
+                key: playerKey,
+                body: displayName,
+                pick: nonePick,
+                enabled: !isReady,
+                header: "PLAYER",
+                baseHeight: 72f,
+                isDefault: false);
 
-            // Warnings
-            if (player.IsMissingMicrophone)
+            if (playerRow != null)
             {
-                ShowWarning(__instance, Localize.Key("Menu.DifficultySelect.WarningVocalistNoMicrophone"));
-            }
-            else if (player.IsMissingInputDevice)
-            {
-                ShowWarning(__instance, Localize.Key("Menu.DifficultySelect.WarningPlayerNoInputDevice"));
-            }
-            else
-            {
-                ShowWarning(__instance, null);
+                RowTags.Add(playerRow, new PartyRowTag { Action = PartyRowAction.OpenAccountPicker });
+                rows.Insert(0, playerRow);
             }
 
-            bool selectPlayerItem = lastState == AccountPickerStateValue;
-            bool selectReadyItem = (lastState == 0 || selectPlayerItem) && !_selectLeftyFlipNextRender;
-            bool selectLeftyItem = _selectLeftyFlipNextRender;
-            _selectLeftyFlipNextRender = false;
-
-            // PLAYER hot-swap button right above Ready
-            CreateItem(__instance, "PLAYER", displayName, false, () =>
+            // Ensure Ready stays the default selected row on ScreenId.Main when no other row is default
+            if (ShownRowIsDefaultBackingField != null && ShownRowIsDefaultProp != null && ShownRowKindProp != null)
             {
-                SetStateInt(__instance, DsmMenuStateField, AccountPickerStateValue);
-                DsmUpdateForPlayerMethod?.Invoke(__instance, null);
-            });
-
-            if (possibleInstruments.Count > 0)
-            {
-                CreateItem(__instance, LocalizeHeader(__instance, "Ready"), selectReadyItem, greenPrefab, () =>
+                bool anyDefault = false;
+                object readyRow = null;
+                foreach (var r in rows)
                 {
-                    if (profile.GameMode == GameMode.Vocals && vocalModIndex == -1)
+                    if (r == null) continue;
+                    if ((bool)ShownRowIsDefaultProp.GetValue(r))
                     {
-                        DsmVocalModIndexField?.SetValue(__instance, playerIndex);
+                        anyDefault = true;
+                        break;
                     }
-                    DsmChangePlayerMethod?.Invoke(__instance, new object[] { 1 });
-                });
-
-                if (!isGuest || possibleInstruments.Count > 1)
-                {
-                    CreateItem(__instance, LocalizeHeader(__instance, "Instrument"), Localize.ToLocalizedName(profile.CurrentInstrument), lastState == 1, () =>
+                    var kindName = ShownRowKindProp.GetValue(r)?.ToString();
+                    if (kindName == "ReadyButton")
                     {
-                        SetStateInt(__instance, DsmMenuStateField, 1);
-                        DsmUpdateForPlayerMethod?.Invoke(__instance, null);
-                    });
-                }
-
-                CreateItem(__instance, LocalizeHeader(__instance, "Difficulty"), Localize.ToLocalizedName(profile.CurrentDifficulty), lastState == 2, () =>
-                {
-                    SetStateInt(__instance, DsmMenuStateField, 2);
-                    DsmUpdateForPlayerMethod?.Invoke(__instance, null);
-                });
-
-                if (profile.CurrentInstrument == Instrument.Harmony && maxHarmonyIndex > 1)
-                {
-                    CreateItem(__instance, LocalizeHeader(__instance, "Harmony"), $"Part {profile.HarmonyIndex + 1}", lastState == 4, () =>
-                    {
-                        SetStateInt(__instance, DsmMenuStateField, 4);
-                        DsmUpdateForPlayerMethod?.Invoke(__instance, null);
-                    });
-                }
-
-                if (isGuest)
-                {
-                    bool flipOn = PartyAccountManager.GetGuestLeftyFlip(player);
-                    CreateItem(__instance, "LEFTY FLIP", flipOn ? "On" : "Off", selectLeftyItem, () =>
-                    {
-                        PartyAccountManager.ToggleGuestLeftyFlip(player);
-                        _selectLeftyFlipNextRender = true;
-                        DsmUpdateForPlayerMethod?.Invoke(__instance, null);
-                    });
-                }
-                else if (profile.GameMode != GameMode.Vocals || vocalModIndex == -1 || vocalModIndex == playerIndex)
-                {
-                    string modBody = "";
-                    if ((profile.CurrentModifiers & ~excusableModifiers) == Modifier.None)
-                    {
-                        modBody = Localize.ToLocalizedName(Modifier.None);
+                        readyRow = r;
                     }
-                    else
+                }
+                if (!anyDefault && readyRow != null)
+                {
+                    ShownRowIsDefaultBackingField.SetValue(readyRow, true);
+                }
+            }
+
+            // For Guests in Song Mode (non-Vocals), expose a Lefty Flip toggle directly on the card
+            var band = CardBandProp?.GetValue(card);
+            bool isEverywhere = band != null && BandIsEverywhereProp != null && (bool)BandIsEverywhereProp.GetValue(band);
+            if (!isEverywhere && isGuest && !isReady && PlayerSelectionRules.SupportsLeftyFlip(player.Profile.GameMode))
+            {
+                var leftyPick = RowPickToggleSettingMethod?.Invoke(null, new[] { ProfileSettingLeftyFlip });
+                var leftyKey = MakeRowKey(RowIdToggle, ProfileSettingLeftyFlip);
+                var leftyRow = CreateShownToggle(leftyKey, "Lefty Flip", leftyPick, PartyAccountManager.GetGuestLeftyFlip(player));
+                if (leftyRow != null)
+                {
+                    int insertIdx = rows.Count;
+                    for (int i = 0; i < rows.Count; i++)
                     {
-                        foreach (var m in possibleModifiers)
+                        var r = rows[i];
+                        if (r == null) continue;
+                        var keyObj = ShownRowKeyProp?.GetValue(r);
+                        if (keyObj != null && RowKeyIdField != null && RowKeyItemField != null)
                         {
-                            if (profile.IsModifierActive(m))
+                            var keyId = RowKeyIdField.GetValue(keyObj);
+                            var keyItem = RowKeyItemField.GetValue(keyObj);
+                            if (Equals(keyId, RowIdLink) && Equals(keyItem, ScreenIdDifficulty))
                             {
-                                modBody += Localize.ToLocalizedName(m) + "\n";
+                                insertIdx = i + 1;
+                                break;
                             }
                         }
-                        modBody = modBody.Trim();
+                        var kindName = ShownRowKindProp?.GetValue(r)?.ToString();
+                        if (kindName == "SmallButton" && insertIdx == rows.Count)
+                        {
+                            insertIdx = i;
+                        }
                     }
-
-                    CreateItem(__instance, LocalizeHeader(__instance, "Modifiers"), modBody, lastState == 3, () =>
-                    {
-                        SetStateInt(__instance, DsmMenuStateField, 3);
-                        DsmUpdateForPlayerMethod?.Invoke(__instance, null);
-                    });
+                    rows.Insert(Mathf.Clamp(insertIdx, 0, rows.Count), leftyRow);
                 }
             }
+        }
 
-            if (PlayerContainer.Players.Count > 1)
+        private static bool CardView_OnRowPicked_Prefix(object __instance, object row)
+        {
+            if (row == null || __instance == null)
             {
-                CreateItem(__instance, LocalizeHeader(__instance, "SitOut"), possibleInstruments.Count == 0, smallRedPrefab, () =>
-                {
-                    if (vocalModIndex == playerIndex)
-                    {
-                        DsmVocalModIndexField?.SetValue(__instance, -1);
-                    }
-                    player.SittingOut = true;
-                    DsmChangePlayerMethod?.Invoke(__instance, new object[] { 1 });
-                });
+                return true;
             }
 
-            CreateItem(__instance, LocalizeHeader(__instance, "Disconnect"), possibleInstruments.Count == 0 && PlayerContainer.Players.Count <= 1, smallRedPrefab, () =>
+            var shown = RowViewShownProp?.GetValue(row);
+            if (shown == null || !RowTags.TryGetValue(shown, out var tag))
             {
-                if (vocalModIndex == playerIndex)
-                {
-                    DsmVocalModIndexField?.SetValue(__instance, -1);
-                }
-                PlayerContainer.DisposePlayer(player);
-                DsmChangePlayerMethod?.Invoke(__instance, new object[] { 0 });
-            });
+                return true;
+            }
 
+            var card = CardViewModelField?.GetValue(__instance);
+            if (card == null)
+            {
+                return true;
+            }
+
+            if (tag.Action == PartyRowAction.OpenAccountPicker)
+            {
+                if (ScreenIdType != null && CardShowScreenMethod != null)
+                {
+                    var pickerScreen = Enum.ToObject(ScreenIdType, AccountPickerScreenId);
+                    var openerKey = ShownRowKeyProp?.GetValue(shown);
+                    CardShowScreenMethod.Invoke(card, new[] { pickerScreen, openerKey });
+                }
+                return false;
+            }
+
+            if (tag.Action == PartyRowAction.SelectAccount)
+            {
+                var player = CardPlayerProp?.GetValue(card) as YargPlayer;
+                if (player != null)
+                {
+                    PartyAccountManager.AssignAccountToSlot(player, tag.Account);
+                }
+                CardPopScreenMethod?.Invoke(card, null);
+                RefreshAllOvershellCards(recomputeOptions: true);
+                return false;
+            }
+
+            if (tag.Action == PartyRowAction.CancelAccountPicker)
+            {
+                CardPopScreenMethod?.Invoke(card, null);
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool Card_Pick_Prefix(object __instance, object pick, bool toggleOn)
+        {
+            if (!PartySettingsManager.AccountsModeEnabled || __instance == null || pick == null)
+            {
+                return true;
+            }
+
+            var kind = RowPickKindProp?.GetValue(pick);
+            var setting = RowPickSettingProp?.GetValue(pick);
+            if (!Equals(kind, RowPickKindSetting) || !Equals(setting, ProfileSettingLeftyFlip))
+            {
+                return true;
+            }
+
+            var player = CardPlayerProp?.GetValue(__instance) as YargPlayer;
+            if (player?.Profile == null || player.Profile.IsBot)
+            {
+                return true;
+            }
+
+            if (PartyAccountManager.GetAssignedAccount(player) != null)
+            {
+                return true;
+            }
+
+            PartyAccountManager.SetGuestLeftyFlip(player, toggleOn);
+            CardRefreshMethod?.Invoke(__instance, null);
             return false;
         }
 
-        [HarmonyPatch(typeof(DifficultySelectMenu), "UpdatePossibleDifficulties")]
-        [HarmonyPostfix]
-        private static void DifficultySelectMenu_UpdatePossibleDifficulties_Postfix(DifficultySelectMenu __instance)
+        private static void CardView_ShowHeader_Postfix(object __instance, object header)
         {
-            var player = DsmCurrentPlayerProp?.GetValue(__instance) as YargPlayer;
-            if (player?.Profile == null)
+            if (!PartySettingsManager.AccountsModeEnabled || __instance == null || header == null)
             {
                 return;
             }
 
-            var possibleDifficulties = DsmPossibleDifficultiesField?.GetValue(__instance) as List<Difficulty>;
+            var profile = ShownHeaderProfileProp?.GetValue(header) as YargProfile;
+            if (profile == null || profile.IsBot)
+            {
+                return;
+            }
+
+            var card = CardViewModelField?.GetValue(__instance);
+            var player = card != null ? CardPlayerProp?.GetValue(card) as YargPlayer : PlayerContainer.GetPlayerFromProfile(profile);
+            if (player?.Profile == null || player.Profile.IsBot)
+            {
+                return;
+            }
+
+            var heading = CardViewHeadingField?.GetValue(__instance) as TextMeshProUGUI;
+            if (heading == null)
+            {
+                return;
+            }
+
+            string displayName = PartyAccountManager.GetDisplayName(player);
+            bool isHost = HostControlManager.IsEnabled && HostControlManager.IsCurrentHost(player);
+            heading.text = isHost ? $"{displayName} <color=#FFD166>[HOST]</color>" : displayName;
+
+            if (CardViewFitHeaderMethod != null && CardViewWidthProp != null)
+            {
+                float width = (float)CardViewWidthProp.GetValue(__instance);
+                CardViewFitHeaderMethod.Invoke(__instance, new object[] { width });
+            }
+        }
+
+        private static void OptionRules_Collect_Postfix(object card, object __result)
+        {
+            if (card == null || __result == null)
+            {
+                return;
+            }
+
+            var player = CardPlayerProp?.GetValue(card) as YargPlayer;
+            if (player?.Profile == null || player.Profile.IsBot)
+            {
+                return;
+            }
+
+            var possibleDifficulties = CardOptionsDifficultiesProp?.GetValue(__result) as IList<Difficulty>;
             if (possibleDifficulties == null || possibleDifficulties.Count == 0)
             {
                 return;
             }
 
-            var resolved = PartyAccountManager.ResolveClosestDifficulty(player.Profile.DifficultyFallback, possibleDifficulties);
+            var resolved = PartyAccountManager.ResolveClosestDifficulty(
+                player.Profile.DifficultyFallback,
+                new List<Difficulty>(possibleDifficulties));
             if (player.Profile.CurrentDifficulty != resolved)
             {
                 player.Profile.CurrentDifficulty = resolved;
             }
         }
 
-        [HarmonyPatch(typeof(DifficultySelectMenu), "ChangePlayer")]
-        [HarmonyPrefix]
-        private static void DifficultySelectMenu_ChangePlayer_Prefix(DifficultySelectMenu __instance, int add)
+        private static void Band_FinalizeSongStart_Prefix(object __instance)
         {
-            if (DsmHasPlayableDifficultyMethod == null)
+            if (__instance == null)
             {
                 return;
             }
 
-            int playerIndex = DsmPlayerIndexField != null ? (int)DsmPlayerIndexField.GetValue(__instance) : 0;
-            if (playerIndex + add < PlayerContainer.Players.Count)
-            {
-                return;
-            }
-
-            var songs = DsmSongListField?.GetValue(__instance) as List<SongEntry>;
-            if (songs == null || songs.Count == 0)
-            {
-                if (GlobalVariables.State.ShowSongs != null && GlobalVariables.State.ShowSongs.Count > 0)
-                {
-                    songs = GlobalVariables.State.ShowSongs;
-                }
-                else if (GlobalVariables.State.CurrentSong != null)
-                {
-                    songs = new List<SongEntry> { GlobalVariables.State.CurrentSong };
-                }
-            }
-
+            var songsObj = BandSongsProp?.GetValue(__instance);
+            var songs = songsObj != null ? SongChoiceSongsProp?.GetValue(songsObj) as IReadOnlyList<SongEntry> : null;
             if (songs == null || songs.Count == 0)
             {
                 return;
             }
 
-            Difficulty[] standardDiffs =
-            {
-                Difficulty.Beginner,
-                Difficulty.Easy,
-                Difficulty.Medium,
-                Difficulty.Hard,
-                Difficulty.Expert
-            };
-
+            var available = new List<Difficulty>();
             foreach (var p in PlayerContainer.Players)
             {
-                if (p == null || p.SittingOut || p.Profile == null) continue;
+                if (p == null || p.SittingOut || p.Profile == null || p.Profile.IsBot) continue;
 
-                var available = new List<Difficulty>();
-                for (int i = 0; i < standardDiffs.Length; i++)
-                {
-                    var d = standardDiffs[i];
-                    bool playableInAll = true;
-                    for (int s = 0; s < songs.Count; s++)
-                    {
-                        var song = songs[s];
-                        if (song == null) continue;
-                        object[] args = { song, p.Profile.CurrentInstrument, d };
-                        bool ok = (bool)DsmHasPlayableDifficultyMethod.Invoke(__instance, args);
-                        if (!ok)
-                        {
-                            playableInAll = false;
-                            break;
-                        }
-                    }
-
-                    if (playableInAll)
-                    {
-                        available.Add(d);
-                    }
-                }
-
+                available.Clear();
+                PlayerSelectionRules.CollectPossibleDifficulties(p.Profile, songs, available);
                 if (available.Count > 0 && !available.Contains(p.Profile.CurrentDifficulty))
                 {
                     var clamped = PartyAccountManager.ResolveClosestDifficulty(p.Profile.CurrentDifficulty, available);
@@ -654,9 +868,30 @@ namespace YargRoomBridge
             PartyAccountManager.HandleRecordScore(gameRecord, playerEntries);
         }
 
+        [HarmonyPatch(typeof(ScoreContainer), nameof(ScoreContainer.GetAllScoresWithChecksumsByPlayerId))]
+        [HarmonyPrefix]
+        private static void ScoreContainer_GetAllScoresWithChecksumsByPlayerId_Prefix(ref Guid id)
+        {
+            id = PartyAccountManager.GetEffectiveScorePlayerId(id);
+        }
+
+        [HarmonyPatch(typeof(ScoreContainer), nameof(ScoreContainer.GetScoresInCurrentLibraryByPlayerId))]
+        [HarmonyPrefix]
+        private static void ScoreContainer_GetScoresInCurrentLibraryByPlayerId_Prefix(ref Guid id)
+        {
+            id = PartyAccountManager.GetEffectiveScorePlayerId(id);
+        }
+
         [HarmonyPatch(typeof(ScoreContainer), nameof(ScoreContainer.GetHighScore))]
         [HarmonyPrefix]
         private static void ScoreContainer_GetHighScore_Prefix(ref Guid playerId)
+        {
+            playerId = PartyAccountManager.GetEffectiveScorePlayerId(playerId);
+        }
+
+        [HarmonyPatch(typeof(ScoreContainer), nameof(ScoreContainer.GetHighScoreForSelection))]
+        [HarmonyPrefix]
+        private static void ScoreContainer_GetHighScoreForSelection_Prefix(ref Guid playerId)
         {
             playerId = PartyAccountManager.GetEffectiveScorePlayerId(playerId);
         }
@@ -668,9 +903,44 @@ namespace YargRoomBridge
             playerId = PartyAccountManager.GetEffectiveScorePlayerId(playerId);
         }
 
+        [HarmonyPatch(typeof(ScoreContainer), nameof(ScoreContainer.GetPreferredHighScoreForSelection))]
+        [HarmonyPrefix]
+        private static void ScoreContainer_GetPreferredHighScoreForSelection_Prefix(ref Guid playerId)
+        {
+            playerId = PartyAccountManager.GetEffectiveScorePlayerId(playerId);
+        }
+
         [HarmonyPatch(typeof(ScoreContainer), nameof(ScoreContainer.GetBestPercentageScore))]
         [HarmonyPrefix]
         private static void ScoreContainer_GetBestPercentageScore_Prefix(ref Guid playerId)
+        {
+            playerId = PartyAccountManager.GetEffectiveScorePlayerId(playerId);
+        }
+
+        [HarmonyPatch(typeof(ScoreContainer), nameof(ScoreContainer.GetBestPercentageScoreForSelection))]
+        [HarmonyPrefix]
+        private static void ScoreContainer_GetBestPercentageScoreForSelection_Prefix(ref Guid playerId)
+        {
+            playerId = PartyAccountManager.GetEffectiveScorePlayerId(playerId);
+        }
+
+        [HarmonyPatch(typeof(ScoreContainer), nameof(ScoreContainer.GetHighScoreForInstruments))]
+        [HarmonyPrefix]
+        private static void ScoreContainer_GetHighScoreForInstruments_Prefix(ref Guid playerId)
+        {
+            playerId = PartyAccountManager.GetEffectiveScorePlayerId(playerId);
+        }
+
+        [HarmonyPatch(typeof(ScoreContainer), nameof(ScoreContainer.GetPreferredHighScoreForInstruments))]
+        [HarmonyPrefix]
+        private static void ScoreContainer_GetPreferredHighScoreForInstruments_Prefix(ref Guid playerId)
+        {
+            playerId = PartyAccountManager.GetEffectiveScorePlayerId(playerId);
+        }
+
+        [HarmonyPatch(typeof(ScoreContainer), nameof(ScoreContainer.GetBestPercentageScoreForInstruments))]
+        [HarmonyPrefix]
+        private static void ScoreContainer_GetBestPercentageScoreForInstruments_Prefix(ref Guid playerId)
         {
             playerId = PartyAccountManager.GetEffectiveScorePlayerId(playerId);
         }

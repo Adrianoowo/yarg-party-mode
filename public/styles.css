@@ -880,16 +880,18 @@ input:focus {
 /* Cleaner, Accident-Proof Preferences UI */
 .pref-family-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 
 .pref-family-btn {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
+  min-height: 44px;
   padding: 9px 6px;
   border-radius: 12px;
   border: 1px solid var(--border);
@@ -898,6 +900,29 @@ input:focus {
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.pref-family-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .pref-family-tabs {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .pref-family-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .pref-family-btn {
+    flex: 0 0 auto;
+    min-width: 68px;
+    scroll-snap-align: start;
+  }
 }
 
 .pref-family-btn img {

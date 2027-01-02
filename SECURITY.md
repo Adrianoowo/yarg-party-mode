@@ -7,7 +7,7 @@ No third-party game or tunnel binaries are committed to this repository or bundl
 
 | Component | Source | Verification |
 | --- | --- | --- |
-| **YARG** (optional Download mode) | Official `YARC-Official/YARG` GitHub Releases (`v0.15.0`) | Official HTTPS release download (or clone your existing YARC Launcher install) |
+| **YARG** (optional Download mode) | Official `YARC-Official/YARG` GitHub Releases (`v0.16.0.1`) | Official HTTPS release download (or clone your existing YARC Launcher install) |
 | **BepInEx** (`v5.4.23.6`) | Official `BepInEx/BepInEx` GitHub Releases | **Pinned SHA-256 verified before extraction** (`6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755`) |
 | **cloudflared** (runtime) | Official `cloudflare/cloudflared` GitHub Releases | Downloaded on demand only when Cloudflare Tunnel is enabled |
 | **YargRoomBridge.dll** | Compiled publicly in GitHub Actions from `plugin/*.cs` | Included in `SHA256SUMS.txt` + GitHub Artifact Build Provenance |

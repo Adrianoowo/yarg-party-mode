@@ -12,7 +12,7 @@ using UnityEngine;
 using YARG;
 using YARG.Core;
 using YARG.Core.Game;
-using YARG.Menu.DifficultySelect;
+using YARG.Menu.ProfileList;
 using YARG.Player;
 using YARG.Scores;
 
@@ -26,9 +26,10 @@ namespace YargRoomBridge
         public float HighwayLength { get; set; } = 1.0f;
         public bool LeftyFlip { get; set; }
         public List<string> Modifiers { get; set; } = new List<string>();
-        public string StarPowerActivation { get; set; } = "Freestyle";
+        public string StarPowerActivation { get; set; } = "RightmostNote";
         public string OpenLaneDisplay { get; set; } = "IfChartContainsOpens";
         public bool RangeEnabled { get; set; } = true;
+        public bool ProKeysChordNames { get; set; }
         public bool UseCymbalModels { get; set; } = true;
         public bool SplitProTomsAndCymbals { get; set; }
         public bool SwapSnareAndHiHat { get; set; }
@@ -58,9 +59,14 @@ namespace YargRoomBridge
             public float HighwayLength;
             public bool LeftyFlip;
             public bool RangeEnabled;
+            public bool ProKeysChordNames;
             public OpenLaneDisplayType OpenLaneDisplayType;
             public StarPowerActivationType StarPowerActivationType;
+            public PartyVocalsChartPreference PartyVocalsChartPreference;
             public bool UseCymbalModels;
+            public DrumsHighwayItem[] FourLaneDrumsHighwayOrdering;
+            public DrumsHighwayItem[] ProDrumsHighwayOrdering;
+            public DrumsHighwayItem[] FiveLaneDrumsHighwayOrdering;
             public bool SplitProTomsAndCymbals;
             public bool SwapSnareAndHiHat;
             public bool SwapCrashAndRide;
@@ -79,9 +85,14 @@ namespace YargRoomBridge
                 HighwayLength = p.HighwayLength,
                 LeftyFlip = p.LeftyFlip,
                 RangeEnabled = p.RangeEnabled,
+                ProKeysChordNames = p.ProKeysChordNames,
                 OpenLaneDisplayType = p.OpenLaneDisplayType,
                 StarPowerActivationType = p.StarPowerActivationType,
+                PartyVocalsChartPreference = p.PartyVocalsChartPreference,
                 UseCymbalModels = p.UseCymbalModels,
+                FourLaneDrumsHighwayOrdering = p.FourLaneDrumsHighwayOrdering != null ? (DrumsHighwayItem[])p.FourLaneDrumsHighwayOrdering.Clone() : null,
+                ProDrumsHighwayOrdering = p.ProDrumsHighwayOrdering != null ? (DrumsHighwayItem[])p.ProDrumsHighwayOrdering.Clone() : null,
+                FiveLaneDrumsHighwayOrdering = p.FiveLaneDrumsHighwayOrdering != null ? (DrumsHighwayItem[])p.FiveLaneDrumsHighwayOrdering.Clone() : null,
 #pragma warning disable CS0618
                 SplitProTomsAndCymbals = p.SplitProTomsAndCymbals,
                 SwapSnareAndHiHat = p.SwapSnareAndHiHat,
@@ -102,9 +113,14 @@ namespace YargRoomBridge
                 p.HighwayLength = HighwayLength;
                 p.LeftyFlip = LeftyFlip;
                 p.RangeEnabled = RangeEnabled;
+                p.ProKeysChordNames = ProKeysChordNames;
                 p.OpenLaneDisplayType = OpenLaneDisplayType;
                 p.StarPowerActivationType = StarPowerActivationType;
+                p.PartyVocalsChartPreference = PartyVocalsChartPreference;
                 p.UseCymbalModels = UseCymbalModels;
+                if (FourLaneDrumsHighwayOrdering != null) p.FourLaneDrumsHighwayOrdering = (DrumsHighwayItem[])FourLaneDrumsHighwayOrdering.Clone();
+                if (ProDrumsHighwayOrdering != null) p.ProDrumsHighwayOrdering = (DrumsHighwayItem[])ProDrumsHighwayOrdering.Clone();
+                if (FiveLaneDrumsHighwayOrdering != null) p.FiveLaneDrumsHighwayOrdering = (DrumsHighwayItem[])FiveLaneDrumsHighwayOrdering.Clone();
 #pragma warning disable CS0618
                 p.SplitProTomsAndCymbals = SplitProTomsAndCymbals;
                 p.SwapSnareAndHiHat = SwapSnareAndHiHat;
@@ -563,9 +579,10 @@ namespace YargRoomBridge
                 HighwayLength = fam.Value<float?>("highwayLength") ?? 1.0f,
                 LeftyFlip = fam.Value<bool?>("leftyFlip") ?? false,
                 Modifiers = mods,
-                StarPowerActivation = fam.Value<string>("starPowerActivation") ?? "Freestyle",
+                StarPowerActivation = fam.Value<string>("starPowerActivation") ?? "RightmostNote",
                 OpenLaneDisplay = fam.Value<string>("openLaneDisplay") ?? "IfChartContainsOpens",
                 RangeEnabled = fam.Value<bool?>("rangeEnabled") ?? true,
+                ProKeysChordNames = fam.Value<bool?>("proKeysChordNames") ?? false,
                 UseCymbalModels = fam.Value<bool?>("useCymbalModels") ?? true,
                 SplitProTomsAndCymbals = fam.Value<bool?>("splitProTomsAndCymbals") ?? false,
                 SwapSnareAndHiHat = fam.Value<bool?>("swapSnareAndHiHat") ?? false,
@@ -807,17 +824,31 @@ namespace YargRoomBridge
             return _guestLeftyFlip.TryGetValue(slot.Profile.Id, out var flip) && flip;
         }
 
+        public static void SetGuestLeftyFlip(YargPlayer slot, bool enabled)
+        {
+            if (slot?.Profile == null) return;
+            _guestLeftyFlip[slot.Profile.Id] = enabled;
+            slot.Profile.LeftyFlip = enabled;
+        }
+
         public static void ToggleGuestLeftyFlip(YargPlayer slot)
         {
             if (slot?.Profile == null) return;
-            bool next = !GetGuestLeftyFlip(slot);
-            _guestLeftyFlip[slot.Profile.Id] = next;
-            slot.Profile.LeftyFlip = next;
+            SetGuestLeftyFlip(slot, !GetGuestLeftyFlip(slot));
+        }
+
+        public static Guid GetDefaultPartyEnginePresetId(GameMode mode)
+        {
+            if (EnginePreset.Casual != null && ProfileSettingsCatalog.IsEngineAllowed(mode, EnginePreset.Casual.Id))
+            {
+                return EnginePreset.Casual.Id;
+            }
+            return EnginePreset.Default.Id;
         }
 
         public static Guid GetCasualEnginePresetId()
         {
-            return EnginePreset.Casual != null ? EnginePreset.Casual.Id : EnginePreset.Default.Id;
+            return GetDefaultPartyEnginePresetId(GameMode.FiveFretGuitar);
         }
 
         private static string GetEnginePresetName(Guid presetId)
@@ -846,9 +877,14 @@ namespace YargRoomBridge
             p.HighwayLength = 1.0f;
             p.LeftyFlip = GetGuestLeftyFlip(slot);
             p.RangeEnabled = true;
+            p.ProKeysChordNames = false;
             p.OpenLaneDisplayType = OpenLaneDisplayType.IfChartContainsOpens;
-            p.StarPowerActivationType = StarPowerActivationType.Freestyle;
+            p.StarPowerActivationType = StarPowerActivationType.RightmostNote;
+            p.PartyVocalsChartPreference = baseline.PartyVocalsChartPreference;
             p.UseCymbalModels = true;
+            if (baseline.FourLaneDrumsHighwayOrdering != null) p.FourLaneDrumsHighwayOrdering = (DrumsHighwayItem[])baseline.FourLaneDrumsHighwayOrdering.Clone();
+            if (baseline.ProDrumsHighwayOrdering != null) p.ProDrumsHighwayOrdering = (DrumsHighwayItem[])baseline.ProDrumsHighwayOrdering.Clone();
+            if (baseline.FiveLaneDrumsHighwayOrdering != null) p.FiveLaneDrumsHighwayOrdering = (DrumsHighwayItem[])baseline.FiveLaneDrumsHighwayOrdering.Clone();
 #pragma warning disable CS0618
             p.SplitProTomsAndCymbals = false;
             p.SwapSnareAndHiHat = false;
@@ -857,7 +893,7 @@ namespace YargRoomBridge
             p.InputCalibrationMilliseconds = baseline.InputCalibrationMilliseconds;
             p.DifficultyFallback = Difficulty.Medium;
             p.CurrentDifficulty = Difficulty.Medium;
-            p.EnginePreset = GetCasualEnginePresetId();
+            p.EnginePreset = GetDefaultPartyEnginePresetId(p.GameMode);
             p.RemoveModifiers(~Modifier.None);
             if (IsInstrumentCompatibleWithGameMode(baseline.CurrentInstrument, p.GameMode))
             {
@@ -879,24 +915,72 @@ namespace YargRoomBridge
             string family = GameModeToFamily(p.GameMode);
             if (!account.Prefs.TryGetValue(family, out var prefs) || prefs == null)
             {
-                return;
+                if (family == "sixFret" && account.Prefs.TryGetValue("guitar", out var guitarFallback) && guitarFallback != null)
+                {
+                    prefs = guitarFallback;
+                }
+                else
+                {
+                    return;
+                }
             }
 
-            p.NoteSpeed = Mathf.Clamp(prefs.NoteSpeed, 1.0f, 15.0f);
-            p.HighwayLength = Mathf.Clamp(prefs.HighwayLength, 0.5f, 2.0f);
+            p.NoteSpeed = Mathf.Clamp(prefs.NoteSpeed, ProfileSettingsCatalog.NOTE_SPEED_MIN, ProfileSettingsCatalog.NOTE_SPEED_MAX);
+            p.HighwayLength = Mathf.Clamp(prefs.HighwayLength, ProfileSettingsCatalog.HIGHWAY_LENGTH_MIN, ProfileSettingsCatalog.HIGHWAY_LENGTH_MAX);
             p.LeftyFlip = prefs.LeftyFlip;
             p.RangeEnabled = prefs.RangeEnabled;
+            p.ProKeysChordNames = prefs.ProKeysChordNames;
             p.UseCymbalModels = prefs.UseCymbalModels;
 #pragma warning disable CS0618
             p.SplitProTomsAndCymbals = prefs.SplitProTomsAndCymbals;
             p.SwapSnareAndHiHat = prefs.SwapSnareAndHiHat;
             p.SwapCrashAndRide = prefs.SwapCrashAndRide;
 #pragma warning restore CS0618
+            if (p.GameMode == GameMode.FourLaneDrums || p.GameMode == GameMode.EliteDrums)
+            {
+                if (prefs.SplitProTomsAndCymbals)
+                {
+                    p.ProDrumsHighwayOrdering = new[]
+                    {
+                        prefs.SwapSnareAndHiHat ? DrumsHighwayItem.YellowCymbal : DrumsHighwayItem.Red,
+                        prefs.SwapSnareAndHiHat ? DrumsHighwayItem.Red : DrumsHighwayItem.YellowCymbal,
+                        DrumsHighwayItem.YellowDrum,
+                        prefs.SwapCrashAndRide ? DrumsHighwayItem.GreenCymbal : DrumsHighwayItem.BlueCymbal,
+                        DrumsHighwayItem.BlueDrum,
+                        prefs.SwapCrashAndRide ? DrumsHighwayItem.BlueCymbal : DrumsHighwayItem.GreenCymbal,
+                        DrumsHighwayItem.GreenDrum
+                    };
+                }
+                else if (baseline.ProDrumsHighwayOrdering != null)
+                {
+                    p.ProDrumsHighwayOrdering = (DrumsHighwayItem[])baseline.ProDrumsHighwayOrdering.Clone();
+                }
+            }
+            if (p.GameMode == GameMode.FiveLaneDrums || p.GameMode == GameMode.EliteDrums)
+            {
+                if (prefs.SwapSnareAndHiHat)
+                {
+                    p.FiveLaneDrumsHighwayOrdering = new[]
+                    {
+                        DrumsHighwayItem.Yellow,
+                        DrumsHighwayItem.Red,
+                        DrumsHighwayItem.Blue,
+                        DrumsHighwayItem.Orange,
+                        DrumsHighwayItem.Green
+                    };
+                }
+                else if (baseline.FiveLaneDrumsHighwayOrdering != null)
+                {
+                    p.FiveLaneDrumsHighwayOrdering = (DrumsHighwayItem[])baseline.FiveLaneDrumsHighwayOrdering.Clone();
+                }
+            }
             p.InputCalibrationMilliseconds = baseline.InputCalibrationMilliseconds + prefs.InputCalibrationMs;
 
             if (Enum.TryParse<StarPowerActivationType>(prefs.StarPowerActivation, ignoreCase: true, out var spAct))
             {
-                p.StarPowerActivationType = spAct;
+                p.StarPowerActivationType = spAct == StarPowerActivationType.Freestyle || spAct == StarPowerActivationType.RightmostLane
+                    ? StarPowerActivationType.RightmostNote
+                    : spAct;
             }
             if (Enum.TryParse<OpenLaneDisplayType>(prefs.OpenLaneDisplay, ignoreCase: true, out var openLane))
             {
@@ -905,8 +989,21 @@ namespace YargRoomBridge
             var diff = ParseNormalizedDifficulty(prefs.Difficulty, Difficulty.Medium);
             p.DifficultyFallback = diff;
             p.CurrentDifficulty = diff;
-            p.EnginePreset = GetCasualEnginePresetId();
-            if (Enum.TryParse<Instrument>(prefs.PreferredInstrument, ignoreCase: true, out var inst) &&
+            p.EnginePreset = GetDefaultPartyEnginePresetId(p.GameMode);
+
+            if (p.GameMode == GameMode.Vocals || p.GameMode == GameMode.PartyVocals)
+            {
+                if (string.Equals(prefs.PreferredInstrument, "Harmony", StringComparison.OrdinalIgnoreCase))
+                {
+                    p.PartyVocalsChartPreference = PartyVocalsChartPreference.Harmony;
+                }
+                else if (string.Equals(prefs.PreferredInstrument, "Vocals", StringComparison.OrdinalIgnoreCase))
+                {
+                    p.PartyVocalsChartPreference = PartyVocalsChartPreference.Solo;
+                }
+                p.CurrentInstrument = Instrument.PartyVocals;
+            }
+            else if (Enum.TryParse<Instrument>(prefs.PreferredInstrument, ignoreCase: true, out var inst) &&
                 IsInstrumentCompatibleWithGameMode(inst, p.GameMode))
             {
                 p.PreferredInstrument = inst;
@@ -1103,6 +1200,10 @@ namespace YargRoomBridge
                         goldStarScore = refs.goldStarScore;
                     }
 
+                    var effectiveInst = entry.Instrument == Instrument.PartyVocals
+                        ? (entry.VocalChartSource ?? slot?.VocalSession?.SourceInstrument ?? Instrument.Vocals)
+                        : entry.Instrument;
+
                     toUpload.Add(new
                     {
                         accountId = acct.Id.ToString(),
@@ -1110,7 +1211,8 @@ namespace YargRoomBridge
                         songName = gameRecord.SongName ?? "Unknown Song",
                         songArtist = gameRecord.SongArtist ?? "",
                         songCharter = gameRecord.SongCharter ?? "",
-                        instrument = entry.Instrument.ToString(),
+                        instrument = effectiveInst.ToString(),
+                        vocalChartSelection = entry.VocalChartSelection?.ToString() ?? "",
                         difficulty = entry.Difficulty.ToString(),
                         score = entry.Score,
                         stars = (int)entry.Stars,
@@ -1182,11 +1284,14 @@ namespace YargRoomBridge
         {
             switch (mode)
             {
+                case GameMode.SixFretGuitar:
+                    return "sixFret";
                 case GameMode.FourLaneDrums:
                 case GameMode.FiveLaneDrums:
                 case GameMode.EliteDrums:
                     return "drums";
                 case GameMode.Vocals:
+                case GameMode.PartyVocals:
                     return "vocals";
                 case GameMode.ProKeys:
                     return "keys";
@@ -1209,17 +1314,24 @@ namespace YargRoomBridge
                     return inst == Instrument.SixFretGuitar ||
                            inst == Instrument.SixFretBass ||
                            inst == Instrument.SixFretRhythm ||
-                           inst == Instrument.SixFretCoopGuitar;
+                           inst == Instrument.SixFretCoopGuitar ||
+                           inst == Instrument.SixLaneKeys ||
+                           inst == Instrument.FiveFretGuitar ||
+                           inst == Instrument.FiveFretBass ||
+                           inst == Instrument.FiveFretRhythm ||
+                           inst == Instrument.FiveFretCoopGuitar ||
+                           inst == Instrument.Keys;
                 case GameMode.FourLaneDrums:
                     return inst == Instrument.FourLaneDrums || inst == Instrument.ProDrums;
                 case GameMode.FiveLaneDrums:
                     return inst == Instrument.FiveLaneDrums;
                 case GameMode.EliteDrums:
-                    return inst == Instrument.EliteDrums || inst == Instrument.FourLaneDrums || inst == Instrument.ProDrums;
+                    return inst == Instrument.EliteDrums || inst == Instrument.FourLaneDrums || inst == Instrument.ProDrums || inst == Instrument.FiveLaneDrums;
                 case GameMode.ProKeys:
                     return inst == Instrument.ProKeys || inst == Instrument.Keys;
                 case GameMode.Vocals:
-                    return inst == Instrument.Vocals || inst == Instrument.Harmony;
+                case GameMode.PartyVocals:
+                    return inst == Instrument.PartyVocals || inst == Instrument.Vocals || inst == Instrument.Harmony;
                 default:
                     return false;
             }

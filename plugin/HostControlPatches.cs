@@ -7,11 +7,14 @@ using UnityEngine.Events;
 using YARG.Core.Game;
 using YARG.Core.Input;
 using YARG.Localization;
+using YARG.Menu.Common;
 using YARG.Menu.MusicLibrary;
 using YARG.Menu.Navigation;
+using YARG.Menu.Overshell;
 using YARG.Menu.Persistent;
 using YARG.Menu.Settings;
 using YARG.Player;
+using YARG.Playlists;
 using YARG.Settings;
 using YARG.Settings.Types;
 
@@ -21,12 +24,10 @@ namespace YargRoomBridge
     {
         private static readonly FieldInfo SchemeEntriesField =
             typeof(NavigationScheme).GetField("_entries", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly FieldInfo EntryHandlerField =
-            typeof(NavigationScheme.Entry).GetField("_handler", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo PlayerNameTextField =
             typeof(ActivePlayerListItem).GetField("_playerNameText", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly MethodInfo PopupCreateItemUnlocalizedMethod =
-            typeof(PopupMenu).GetMethod("CreateItemUnlocalized", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly MethodInfo PopupInstantiateItemMethod =
+            typeof(PopupMenu).GetMethod("InstantiateItem", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo PopupContainerField =
             typeof(PopupMenu).GetField("_container", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo PopupNavGroupField =
@@ -34,20 +35,16 @@ namespace YargRoomBridge
         private static readonly FieldInfo NavListField =
             typeof(NavigationGroup).GetField("_navigatables", BindingFlags.Instance | BindingFlags.NonPublic);
 
-        [HarmonyPatch(typeof(Navigator), "ProcessInput")]
-        [HarmonyPrefix]
-        private static bool Navigator_ProcessInput_Prefix(Navigator __instance, YargPlayer player, ref GameInput input)
+        private static void RewriteNavigationScheme(NavigationScheme scheme)
         {
-            return HostControlManager.ShouldAllowMenuInput(__instance, player, ref input);
-        }
+            if (scheme == null)
+            {
+                return;
+            }
 
-        [HarmonyPatch(typeof(Navigator), nameof(Navigator.PushScheme))]
-        [HarmonyPrefix]
-        private static void Navigator_PushScheme_Prefix(NavigationScheme scheme)
-        {
             DeviceMenuManager.AugmentNavigationSchemeIfNeeded(scheme);
 
-            if (!HostControlManager.IsEnabled || scheme == null || SchemeEntriesField == null)
+            if (!HostControlManager.IsEnabled || SchemeEntriesField == null)
             {
                 return;
             }
@@ -64,35 +61,91 @@ namespace YargRoomBridge
                     continue;
                 }
 
-                if (entries[i].LocalizationKey == HostControlManager.PlayShowLocalizationKey)
+                string key = entries[i].LocalizationKey;
+                bool isMusicLibYellow =
+                    key == HostControlManager.PlayShowLocalizationKey ||
+                    key == HostControlManager.StartSetLocalizationKey ||
+                    key == "Menu.MusicLibrary.HoldPlayShow" ||
+                    key == "Menu.MusicLibrary.AddHoldStartSet";
+
+                if (!isMusicLibYellow)
+                {
+                    continue;
+                }
+
+                if (Setlist.Playlist.Count > 0)
+                {
+                    entries[i] = new NavigationScheme.Entry(
+                        MenuAction.Yellow,
+                        HostControlManager.ChangeHostHoldStartSetLocalizationKey,
+                        () => HostControlManager.OpenChangeHostMenu(),
+                        null,
+                        () =>
+                        {
+                            var mlm = YargActions.GetMusicLibraryMenuSafe();
+                            mlm?.ExecuteGreenHoldAction();
+                        },
+                        1f,
+                        false);
+                }
+                else
                 {
                     entries[i] = new NavigationScheme.Entry(
                         MenuAction.Yellow,
                         HostControlManager.ChangeHostLocalizationKey,
-                        (Action)HostControlManager.OpenChangeHostMenu,
+                        () => HostControlManager.OpenChangeHostMenu(),
                         null,
                         null,
                         0f,
                         false);
                 }
-                else if (entries[i].LocalizationKey == HostControlManager.StartSetLocalizationKey)
-                {
-                    var originalStartSetHandler = EntryHandlerField?.GetValue(entries[i]) as Action<NavigationContext>;
-                    entries[i] = new NavigationScheme.Entry(
-                        MenuAction.Yellow,
-                        HostControlManager.ChangeHostHoldStartSetLocalizationKey,
-                        (NavigationContext _) => HostControlManager.OpenChangeHostMenu(),
-                        null,
-                        originalStartSetHandler,
-                        1f,
-                        false);
-                }
             }
         }
 
-        [HarmonyPatch(typeof(PopupMenu), "UpdateForState")]
+        [HarmonyPatch(typeof(Navigator), "ProcessInput")]
         [HarmonyPrefix]
-        private static bool PopupMenu_UpdateForState_Prefix(PopupMenu __instance)
+        private static bool Navigator_ProcessInput_Prefix(Navigator __instance, YargPlayer player, ref GameInput input)
+        {
+            return HostControlManager.ShouldAllowMenuInput(__instance, player, ref input);
+        }
+
+        [HarmonyPatch(typeof(Navigator), nameof(Navigator.PushScheme))]
+        [HarmonyPrefix]
+        private static void Navigator_PushScheme_Prefix(NavigationScheme scheme)
+        {
+            RewriteNavigationScheme(scheme);
+        }
+
+        [HarmonyPatch(typeof(Navigator), nameof(Navigator.PushSchemeImmediate))]
+        [HarmonyPrefix]
+        private static void Navigator_PushSchemeImmediate_Prefix(NavigationScheme scheme)
+        {
+            RewriteNavigationScheme(scheme);
+        }
+
+        [HarmonyPatch(typeof(Navigator), nameof(Navigator.ReplaceScheme))]
+        [HarmonyPrefix]
+        private static void Navigator_ReplaceScheme_Prefix(NavigationScheme replacement)
+        {
+            RewriteNavigationScheme(replacement);
+        }
+
+        [HarmonyPatch(typeof(OvershellStrip), "CanControlMenus")]
+        [HarmonyPrefix]
+        private static bool OvershellStrip_CanControlMenus_Prefix(YargPlayer player, ref bool __result)
+        {
+            if (!HostControlManager.IsEnabled || player == null)
+            {
+                return true;
+            }
+
+            __result = HostControlManager.IsCurrentHost(player);
+            return false;
+        }
+
+        [HarmonyPatch(typeof(MusicLibraryPopupMenu), "UpdateForState")]
+        [HarmonyPrefix]
+        private static bool MusicLibraryPopupMenu_UpdateForState_Prefix(MusicLibraryPopupMenu __instance)
         {
             if (!HostControlManager.IsShowingHostPicker)
             {
@@ -103,46 +156,11 @@ namespace YargRoomBridge
             return false;
         }
 
-        [HarmonyPatch(typeof(PopupMenu), "CreateMainMenu")]
-        [HarmonyPrefix]
-        private static void PopupMenu_CreateMainMenu_Prefix(PopupMenu __instance)
-        {
-            if (HostControlManager.IsShowingHostPicker || PopupCreateItemUnlocalizedMethod == null)
-            {
-                return;
-            }
-
-            int count = YargActions.HighlightQueueCount;
-            if (count <= 0)
-            {
-                return;
-            }
-
-            string label = count == 1 ? "Go to Highlighted Song" : $"Go to Highlighted Song ({count})";
-            UnityAction onClick = () =>
-            {
-                if (__instance != null)
-                {
-                    __instance.gameObject.SetActive(false);
-                }
-                try
-                {
-                    YargActions.PopAndHighlightNext();
-                }
-                catch (Exception ex)
-                {
-                    YargRoomBridgePlugin.Log?.LogWarning($"Failed to go to highlighted song: {ex.Message}");
-                }
-            };
-
-            PopupCreateItemUnlocalizedMethod.Invoke(__instance, new object[] { label, onClick });
-        }
-
-        [HarmonyPatch(typeof(PopupMenu), "CreateMainMenu")]
+        [HarmonyPatch(typeof(MusicLibraryPopupMenu), "CreateMainMenu")]
         [HarmonyPostfix]
-        private static void PopupMenu_CreateMainMenu_Postfix(PopupMenu __instance)
+        private static void MusicLibraryPopupMenu_CreateMainMenu_Postfix(MusicLibraryPopupMenu __instance)
         {
-            if (HostControlManager.IsShowingHostPicker || PopupCreateItemUnlocalizedMethod == null)
+            if (HostControlManager.IsShowingHostPicker || PopupInstantiateItemMethod == null)
             {
                 return;
             }
@@ -154,12 +172,50 @@ namespace YargRoomBridge
                 return;
             }
 
-            int randomSiblingIdx = -1;
-            int randomNavIdx = -1;
             var navList = (navGroup != null && NavListField != null)
                 ? NavListField.GetValue(navGroup) as List<NavigatableBehaviour>
                 : null;
 
+            // 1. Insert "Go to Highlighted Song" at the very top when queued
+            int hlCount = YargActions.HighlightQueueCount;
+            if (hlCount > 0)
+            {
+                string hlLabel = hlCount == 1 ? "Go to Highlighted Song" : $"Go to Highlighted Song ({hlCount})";
+                UnityAction onHlClick = () =>
+                {
+                    if (__instance != null)
+                    {
+                        __instance.gameObject.SetActive(false);
+                    }
+                    try
+                    {
+                        YargActions.PopAndHighlightNext();
+                    }
+                    catch (Exception ex)
+                    {
+                        YargRoomBridgePlugin.Log?.LogWarning($"Failed to go to highlighted song: {ex.Message}");
+                    }
+                };
+
+                PopupInstantiateItemMethod.Invoke(__instance, new object[] { hlLabel, onHlClick, false });
+
+                int lastChildIdx = container.childCount - 1;
+                if (lastChildIdx > 0)
+                {
+                    container.GetChild(lastChildIdx).SetSiblingIndex(0);
+                }
+
+                if (navList != null && navList.Count > 1)
+                {
+                    var insertedNav = navList[navList.Count - 1];
+                    navList.RemoveAt(navList.Count - 1);
+                    navList.Insert(0, insertedNav);
+                }
+            }
+
+            // 2. Insert "View Setlist (N)" right after "Random Song"
+            int randomSiblingIdx = -1;
+            int randomNavIdx = -1;
             for (int i = 0; i < container.childCount; i++)
             {
                 var child = container.GetChild(i);
@@ -190,12 +246,12 @@ namespace YargRoomBridge
                 SetlistViewerManager.OpenSetlistDialog();
             };
 
-            PopupCreateItemUnlocalizedMethod.Invoke(__instance, new object[] { label, onClick });
+            PopupInstantiateItemMethod.Invoke(__instance, new object[] { label, onClick, false });
 
-            int lastChildIdx = container.childCount - 1;
-            if (randomSiblingIdx >= 0 && randomSiblingIdx + 1 < lastChildIdx)
+            int setlistChildIdx = container.childCount - 1;
+            if (randomSiblingIdx >= 0 && randomSiblingIdx + 1 < setlistChildIdx)
             {
-                container.GetChild(lastChildIdx).SetSiblingIndex(randomSiblingIdx + 1);
+                container.GetChild(setlistChildIdx).SetSiblingIndex(randomSiblingIdx + 1);
             }
 
             if (navList != null && randomNavIdx >= 0 && randomNavIdx + 1 < navList.Count - 1)
